@@ -5,8 +5,6 @@ const app = express();
 const PORT = Number(process.env.PORT) || 3000;
 const HOST = '0.0.0.0';
 
-app.use('/vendor/three', express.static(path.join(__dirname, 'node_modules/three')));
-app.use('/vendor/qrcode-generator', express.static(path.join(__dirname, 'node_modules/qrcode-generator/dist')));
 app.use(express.static(__dirname));
 
 app.use((req, res) => {
