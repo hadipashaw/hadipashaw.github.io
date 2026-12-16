@@ -66,8 +66,16 @@
 </script>
 
 <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<script type="importmap">
+{
+  "imports": {
+    "three": "/vendor/three/build/three.module.js",
+    "three/addons/": "/vendor/three/examples/jsm/",
+    "qrcode-generator": "/vendor/qrcode-generator/qrcode.mjs"
+  }
+}
+</script>
 <style>
-
 :root {
   --bg:        #0a0d11;
   --bg2:       #0e1319;
@@ -78,13 +86,13 @@
   --copper-lt: #e0a874;
   --steel:     #4a7c96;
   --text:      #c7d0d9;
-  --muted:     #67727f;
+  --muted:     #7b8794;
   --white:     #eef2f5;
-  --radius:    10px;
+  --radius:    12px;
   --font:      'Vazirmatn', sans-serif;
 }
 
-*, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
 html { scroll-behavior: smooth; font-size: 16px; }
 body {
   font-family: var(--font);
@@ -92,7 +100,7 @@ body {
   color: var(--text);
   overflow-x: hidden;
   -webkit-font-smoothing: antialiased;
-  line-height: 1.6;
+  line-height: 1.7;
 }
 ::selection { background: var(--copper); color: #0a0d11; }
 a { color: inherit; }
@@ -106,7 +114,7 @@ img { max-width: 100%; display: block; }
 
 #circuit-canvas {
   position: fixed; inset: 0;
-  z-index: 0; pointer-events: none; opacity: 0.14;
+  z-index: 0; pointer-events: none; opacity: 0.13;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -114,16 +122,19 @@ img { max-width: 100%; display: block; }
   * { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }
 
-/* NAV */
+/* NAV (solid dark translucent without backdrop-filter to avoid WebGL artifacting) */
 nav {
   position: fixed; top: 0; left: 0; right: 0;
-  z-index: 100; padding: 0 5%; height: 64px;
-  display: flex; align-items: center; justify-content: space-between;
-  background: rgba(10,13,17,0.82);
-  backdrop-filter: blur(16px);
+  z-index: 120; padding: 0 5%; height: 64px;
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  background: rgba(10, 13, 17, 0.94);
   border-bottom: 1px solid var(--border);
 }
-.nav-logo { font-size: 1.05rem; font-weight: 700; color: var(--copper-lt); letter-spacing: 1px; display: flex; align-items: center; gap: 10px; }
+.nav-logo {
+  display: inline-flex; align-items: center; gap: 10px;
+  font-size: 1.05rem; font-weight: 800; color: var(--copper-lt);
+  letter-spacing: 0.8px; text-decoration: none; flex-shrink: 0;
+}
 .emo-eyes { display: flex; gap: 6px; }
 .emo-eye {
   width: 20px; height: 20px; border-radius: 6px;
@@ -133,72 +144,81 @@ nav {
 }
 .emo-pupil { width: 7px; height: 7px; border-radius: 2px; background: var(--copper-lt); transition: transform 0.06s linear; }
 
-.scope-card {
-  background: var(--surface); border: 1px solid var(--border);
-  border-radius: var(--radius); padding: 22px 24px; margin-top: 48px;
-}
-.scope-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; flex-wrap: wrap; gap: 8px; }
-.scope-head h3 { font-size: 0.95rem; font-weight: 700; color: var(--white); }
-.scope-head span { font-size: 0.78rem; color: var(--muted); }
-#scope-canvas { width: 100%; height: 160px; display: block; border-radius: 6px; background: var(--bg2); border: 1px solid var(--border); touch-action: none; }
-.scope-readout { display: flex; gap: 20px; margin-top: 12px; flex-wrap: wrap; }
-.scope-readout div { font-size: 0.78rem; color: var(--muted); }
-.scope-readout b { color: var(--copper-lt); font-weight: 700; }
 .nav-links { display: flex; gap: 1.8rem; list-style: none; }
 .nav-links button {
   background: none; border: none; cursor: pointer;
   color: var(--muted); font-family: var(--font);
-  font-size: 0.9rem; transition: color 0.25s;
-  position: relative; padding: 4px 0;
+  font-size: 0.9rem; font-weight: 500; transition: color 0.2s;
+  position: relative; padding: 6px 0; white-space: nowrap;
 }
 .nav-links button::after {
-  content: ''; position: absolute; bottom: -4px; right: 0;
-  width: 0; height: 2px; background: var(--copper); transition: width 0.25s;
+  content: ''; position: absolute; bottom: 0; right: 0;
+  width: 0; height: 2px; background: var(--copper); transition: width 0.22s;
 }
 .nav-links button:hover { color: var(--white); }
-.nav-links button:hover::after { width: 100%; }
-.nav-links button.active { color: var(--copper-lt); }
+.nav-links button:hover::after,
 .nav-links button.active::after { width: 100%; }
-.nav-toggle { display: none; background: none; border: 1px solid var(--border); border-radius: 8px; color: var(--text); width: 38px; height: 38px; cursor: pointer; }
+.nav-links button.active { color: var(--copper-lt); }
 
-.container { width: 90%; max-width: 1100px; margin: auto; position: relative; z-index: 2; }
-section { padding: 100px 0; }
+.nav-end { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+.nav-cta {
+  display: inline-flex; align-items: center; gap: 7px;
+  background: rgba(193, 127, 79, 0.14); color: var(--copper-lt);
+  border: 1px solid rgba(193, 127, 79, 0.42); border-radius: 8px;
+  padding: 7px 14px; font-family: var(--font); font-size: 0.84rem; font-weight: 600;
+  cursor: pointer; white-space: nowrap; transition: background 0.2s, border-color 0.2s;
+}
+.nav-cta:hover { background: rgba(193, 127, 79, 0.24); border-color: var(--copper-lt); }
+.nav-toggle {
+  display: none; background: none; border: 1px solid var(--border);
+  border-radius: 8px; color: var(--text); width: 38px; height: 38px; cursor: pointer;
+}
+
+.container { width: 90%; max-width: 1120px; margin: auto; position: relative; z-index: 2; }
+section { padding: 92px 0; }
 
 .section-label {
-  display: inline-block; font-size: 0.78rem; font-weight: 600;
-  color: var(--copper-lt); margin-bottom: 12px;
+  display: inline-block; font-size: 0.78rem; font-weight: 700;
+  color: var(--copper-lt); margin-bottom: 10px; letter-spacing: 0.04em;
 }
 .section-title {
-  font-size: clamp(1.7rem, 4vw, 2.5rem); font-weight: 800;
-  color: var(--white); margin-bottom: 12px; line-height: 1.3;
+  font-size: clamp(1.65rem, 3.6vw, 2.35rem); font-weight: 800;
+  color: var(--white); margin-bottom: 12px; line-height: 1.3; text-wrap: balance;
 }
 .section-line {
   width: 44px; height: 3px;
   background: var(--copper);
-  border-radius: 4px; margin-bottom: 44px;
+  border-radius: 4px; margin-bottom: 40px;
 }
 
 /* HERO */
 .hero {
-  min-height: 92vh; display: grid; place-items: center;
-  text-align: center; position: relative; z-index: 2; padding-top: 80px;
+  min-height: 92vh; display: flex; align-items: stretch;
+  position: relative; z-index: 2; padding: 64px 0 48px;
   background:
-    linear-gradient(180deg, rgba(10,13,17,0.88) 0%, rgba(10,13,17,0.94) 55%, var(--bg) 100%),
+    linear-gradient(180deg, rgba(10,13,17,0.84) 0%, rgba(10,13,17,0.92) 62%, var(--bg) 100%),
     url('assets/images/hero-workbench.webp') center 35% / cover no-repeat;
 }
-.hero-tag {
-  display: inline-flex; align-items: center; gap: 8px;
-  font-size: 0.8rem; color: var(--copper-lt);
-  border: 1px solid rgba(193,127,79,0.35); padding: 6px 16px;
-  border-radius: 999px; margin-bottom: 28px;
+.hero-inner {
+  width: 90%; max-width: 1120px; margin: 0 auto;
+  display: grid; grid-template-columns: 1.12fr 0.88fr; gap: 32px; align-items: center;
+}
+.hero-copy { text-align: right; padding: 36px 0; }
+.hero-kicker {
+  display: inline-flex; align-items: center; gap: 10px;
+  font-size: 0.84rem; font-weight: 600; color: var(--copper-lt);
+  margin-bottom: 18px;
+}
+.hero-kicker::before {
+  content: ''; width: 24px; height: 2px; background: var(--copper); border-radius: 2px;
 }
 .hero-name {
-  font-size: clamp(2.6rem, 10vw, 5.5rem); font-weight: 800;
-  line-height: 1.1; color: var(--white);
+  font-size: clamp(2.5rem, 6.2vw, 4.5rem); font-weight: 800;
+  line-height: 1.12; color: var(--white); text-wrap: balance;
 }
 .hero-typewriter {
-  font-size: clamp(1rem, 2.3vw, 1.3rem); color: var(--muted);
-  margin-top: 22px; min-height: 1.8rem;
+  font-size: clamp(1rem, 2vw, 1.24rem); color: var(--steel);
+  font-weight: 600; margin-top: 14px; min-height: 1.9rem; direction: ltr; text-align: right;
 }
 .hero-typewriter .cursor {
   color: var(--copper-lt); border-left: 2px solid var(--copper-lt);
@@ -206,194 +226,369 @@ section { padding: 100px 0; }
 }
 @keyframes blink { 50% { border-color: transparent; } }
 
-.hero-chips {
-  display: flex; gap: 10px; justify-content: center;
-  flex-wrap: wrap; margin-top: 32px;
+.hero-summary {
+  margin-top: 18px; max-width: 54ch; font-size: 1rem; color: var(--text); line-height: 1.85;
 }
-.chip {
-  display: inline-flex; align-items: center; gap: 6px;
-  font-size: 0.82rem; padding: 7px 16px; border-radius: 999px;
-  border: 1px solid var(--border); background: var(--surface); color: var(--text);
+.hero-disciplines {
+  margin-top: 22px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  font-size: 0.84rem; font-weight: 600; color: var(--muted);
 }
-.chip svg { width: 15px; height: 15px; color: var(--copper-lt); flex-shrink: 0; }
+.hero-disciplines .dot { color: var(--copper); font-weight: 800; }
 
-.hero-scroll { margin-top: 56px; }
-.scroll-btn { background: none; border: none; color: var(--muted); cursor: pointer; font-family: var(--font); font-size: 0.85rem; display: inline-flex; flex-direction: column; align-items: center; gap: 8px; }
-.scroll-line { width: 1px; height: 32px; background: linear-gradient(var(--copper), transparent); }
+.hero-cta-row {
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 28px;
+}
+.btn-primary {
+  display: inline-flex; align-items: center; gap: 8px;
+  background: var(--copper); color: #0a0d11; border: none;
+  padding: 11px 24px; border-radius: 999px; font-family: var(--font);
+  font-size: 0.9rem; font-weight: 700; cursor: pointer; text-decoration: none;
+  white-space: nowrap; transition: background 0.2s, transform 0.2s;
+}
+.btn-primary:hover { background: var(--copper-lt); transform: translateY(-2px); }
+.btn-secondary {
+  display: inline-flex; align-items: center; gap: 8px;
+  background: rgba(19, 26, 34, 0.75); color: var(--white);
+  border: 1px solid var(--border); border-radius: 999px;
+  padding: 11px 22px; font-family: var(--font);
+  font-size: 0.9rem; font-weight: 600; cursor: pointer; text-decoration: none;
+  white-space: nowrap; transition: border-color 0.2s, color 0.2s, transform 0.2s;
+}
+.btn-secondary:hover { border-color: var(--copper-lt); color: var(--copper-lt); transform: translateY(-2px); }
+.btn-primary svg, .btn-secondary svg { width: 16px; height: 16px; flex-shrink: 0; }
 
-/* ABOUT */
-.about-grid { display: grid; grid-template-columns: 300px 1fr; gap: 48px; align-items: start; }
+/* BORDERLESS HANGING 3D BADGE (No card container, no extra buttons) */
+.badge-hang-col {
+  align-self: start;
+  display: flex;
+  justify-content: center;
+  position: relative;
+}
+.badge-hang-stage {
+  position: relative;
+  width: min(100%, 440px);
+  height: 570px;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.badge-hang-stage::before {
+  content: '';
+  position: absolute;
+  inset: 14% 12% 10%;
+  background: radial-gradient(circle at 50% 48%, rgba(193, 127, 79, 0.16) 0%, rgba(74, 124, 150, 0.08) 42%, transparent 72%);
+  pointer-events: none;
+  z-index: 0;
+}
+.badge-hang-stage:active { cursor: grabbing; }
+#badge-3d-canvas {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.badge-2d-fallback {
+  position: absolute; inset: 0; display: grid; place-items: center; padding: 20px; text-align: center;
+}
+.badge-2d-fallback[hidden] { display: none; }
+.badge-2d-fallback img { width: 160px; height: 160px; object-fit: cover; border-radius: 16px; border: 2px solid var(--copper); margin: 0 auto 14px; }
+
+@media (max-width: 960px) {
+  .hero-inner { grid-template-columns: 1fr; gap: 12px; }
+  .badge-hang-col { order: -1; }
+  .badge-hang-stage { height: 430px; width: min(100%, 340px); }
+  .hero-copy { text-align: center; padding: 12px 0 24px; }
+  .hero-kicker { justify-content: center; }
+  .hero-typewriter { text-align: center; }
+  .hero-summary { margin-inline: auto; }
+  .hero-disciplines, .hero-cta-row { justify-content: center; }
+}
+
+/* ABOUT & INTERACTIVE OSCILLOSCOPE */
+.about-grid { display: grid; grid-template-columns: 310px 1fr; gap: 44px; align-items: start; }
 .identity-card {
   background: var(--surface); border: 1px solid var(--border);
-  border-radius: var(--radius); padding: 28px; text-align: center;
+  border-radius: var(--radius); padding: 28px 24px; text-align: center;
 }
 .id-avatar {
-  width: 72px; height: 72px; border-radius: 50%;
-  background: var(--surface2); border: 1px solid var(--border);
-  display: grid; place-items: center; margin: 0 auto 16px;
-  color: var(--copper-lt);
+  width: 96px; height: 96px; border-radius: 20px;
+  background: var(--surface2); border: 2px solid rgba(193, 127, 79, 0.55);
+  overflow: hidden; margin: 0 auto 16px;
 }
-.id-avatar svg { width: 34px; height: 34px; }
-.id-name { font-size: 1.1rem; font-weight: 700; color: var(--white); }
-.id-role { font-size: 0.85rem; color: var(--muted); margin-top: 4px; margin-bottom: 20px; }
-.id-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; border-top: 1px solid var(--border); padding-top: 20px; }
-.id-stat .val { font-size: 1.3rem; font-weight: 700; color: var(--copper-lt); }
-.id-stat .lbl { font-size: 0.72rem; color: var(--muted); margin-top: 2px; }
-.about-text p { color: var(--text); margin-bottom: 18px; font-size: 1rem; max-width: 62ch; }
+.id-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.id-name { font-size: 1.15rem; font-weight: 800; color: var(--white); }
+.id-role { font-size: 0.82rem; color: var(--copper-lt); margin-top: 4px; margin-bottom: 20px; font-weight: 600; }
+.id-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; border-top: 1px solid var(--border); padding-top: 18px; }
+.id-stat .val { font-size: 1.25rem; font-weight: 800; color: var(--white); font-variant-numeric: tabular-nums; }
+.id-stat .lbl { font-size: 0.74rem; color: var(--muted); margin-top: 2px; }
+.about-text p { color: var(--text); margin-bottom: 18px; font-size: 1rem; max-width: 64ch; }
 .about-text .highlight { color: var(--copper-lt); font-weight: 600; }
 
-@media (max-width: 760px) {
-  .about-grid { grid-template-columns: 1fr; }
+.scope-card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 22px 24px; margin-top: 44px;
+}
+.scope-head {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 14px; flex-wrap: wrap; gap: 12px;
+}
+.scope-head-copy h3 { font-size: 1rem; font-weight: 700; color: var(--white); }
+.scope-head-copy span { font-size: 0.78rem; color: var(--muted); display: block; margin-top: 2px; }
+.scope-controls { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.scope-btn {
+  background: var(--surface2); color: var(--muted);
+  border: 1px solid var(--border); border-radius: 7px;
+  padding: 5px 12px; font-family: var(--font); font-size: 0.78rem; font-weight: 600;
+  cursor: pointer; transition: color 0.15s, border-color 0.15s, background 0.15s;
+}
+.scope-btn:hover { color: var(--white); border-color: rgba(193, 127, 79, 0.45); }
+.scope-btn.active { background: rgba(193, 127, 79, 0.2); border-color: var(--copper-lt); color: var(--copper-lt); }
+#scope-canvas {
+  width: 100%; height: 170px; display: block; border-radius: 8px;
+  background: var(--bg2); border: 1px solid var(--border); touch-action: none; cursor: crosshair;
+}
+.scope-readout { display: flex; gap: 24px; margin-top: 12px; flex-wrap: wrap; font-variant-numeric: tabular-nums; }
+.scope-readout div { font-size: 0.8rem; color: var(--muted); }
+.scope-readout b { color: var(--copper-lt); font-weight: 700; }
+
+@media (max-width: 820px) {
+  .about-grid { grid-template-columns: 1fr; gap: 28px; }
 }
 
+/* 3D PERSPECTIVE DEPTH ON CARDS */
+.skill-card, .project-card, .identity-card, .scope-card, .lang-pill, .tl-item, .contact-strip {
+  position: relative;
+  transform-style: preserve-3d;
+  transition: transform 0.24s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.24s, box-shadow 0.24s;
+}
+.skill-card::after, .project-card::after, .identity-card::after {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  opacity: 0; transition: opacity 0.24s;
+  background: radial-gradient(420px circle at var(--mx, 50%) var(--my, 50%), rgba(224, 168, 116, 0.08), transparent 60%);
+}
+.skill-card:hover::after, .project-card:hover::after, .identity-card:hover::after { opacity: 1; }
+.skill-card:hover, .identity-card:hover, .lang-pill:hover {
+  border-color: rgba(193, 127, 79, 0.45);
+  box-shadow: 0 18px 38px -14px rgba(0, 0, 0, 0.65);
+}
+.project-card:hover {
+  border-color: rgba(193, 127, 79, 0.5);
+  box-shadow: 0 22px 46px -14px rgba(0, 0, 0, 0.72);
+}
+.skill-icon, .project-body h3, .id-avatar { transform: translateZ(10px); }
+
 /* SKILLS */
-.skills-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 20px; }
+.skills-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 20px; }
 .skill-card {
   background: var(--surface); border: 1px solid var(--border);
   border-radius: var(--radius); padding: 24px;
+  display: flex; flex-direction: column;
 }
 .skill-icon {
-  width: 38px; height: 38px; border-radius: 9px;
+  width: 40px; height: 40px; border-radius: 10px;
   background: var(--surface2); display: grid; place-items: center;
-  margin-bottom: 14px; color: var(--copper-lt);
+  margin-bottom: 14px; color: var(--copper-lt); border: 1px solid var(--border);
 }
 .skill-icon svg { width: 20px; height: 20px; }
-.skill-card h3 { font-size: 1rem; font-weight: 700; color: var(--white); margin-bottom: 8px; }
-.skill-card p { font-size: 0.85rem; color: var(--muted); line-height: 1.8; margin-bottom: 14px; }
-.skill-level {
-  display: inline-block; font-size: 0.72rem; font-weight: 600;
-  color: var(--steel); background: rgba(74,124,150,0.12);
-  border: 1px solid rgba(74,124,150,0.3);
-  padding: 4px 10px; border-radius: 6px;
+.skill-card h3 { font-size: 1.02rem; font-weight: 700; color: var(--white); margin-bottom: 8px; }
+.skill-card p { font-size: 0.88rem; color: var(--muted); line-height: 1.8; margin-bottom: 16px; flex: 1; }
+.skill-meta {
+  font-size: 0.76rem; font-weight: 700; color: var(--copper-lt);
+  padding-top: 12px; border-top: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: space-between;
 }
+.skill-meta span.track { color: var(--steel); font-weight: 600; }
 
-.lang-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+.lang-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
 .lang-pill {
   display: flex; align-items: center; gap: 12px;
   background: var(--surface); border: 1px solid var(--border);
   border-radius: var(--radius); padding: 12px 16px;
 }
 .lang-icon {
-  width: 32px; height: 32px; border-radius: 7px;
+  width: 34px; height: 34px; border-radius: 8px;
   background: var(--surface2); display: grid; place-items: center;
   color: var(--copper-lt); flex-shrink: 0;
 }
 .lang-icon svg { width: 17px; height: 17px; }
-.lang-name { font-size: 0.88rem; font-weight: 600; color: var(--white); }
-.lang-type { font-size: 0.72rem; color: var(--muted); }
+.lang-name { font-size: 0.88rem; font-weight: 700; color: var(--white); }
+.lang-type { font-size: 0.74rem; color: var(--muted); }
 
-/* PROJECTS */
-.projects-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 20px; }
+/* PROJECTS + INTERACTIVE FILTER BAR */
+.projects-head {
+  display: flex; align-items: flex-end; justify-content: space-between;
+  gap: 20px; flex-wrap: wrap; margin-bottom: 32px;
+}
+.projects-head .section-line { margin-bottom: 0; }
+.project-filters {
+  display: flex; gap: 8px; flex-wrap: wrap; align-items: center;
+}
+.filter-btn {
+  background: var(--surface); color: var(--muted);
+  border: 1px solid var(--border); border-radius: 9px;
+  padding: 7px 14px; font-family: var(--font); font-size: 0.82rem; font-weight: 600;
+  cursor: pointer; white-space: nowrap; transition: all 0.2s;
+}
+.filter-btn:hover { color: var(--white); border-color: rgba(193, 127, 79, 0.45); }
+.filter-btn.active { background: var(--copper); color: #0a0d11; border-color: var(--copper); }
+
+.projects-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 20px; }
 .project-card {
   background: var(--surface); border: 1px solid var(--border);
   border-radius: var(--radius); overflow: hidden;
-  display: flex; flex-direction: column;
-  transition: border-color 0.25s, transform 0.25s;
+  display: flex; flex-direction: column; cursor: pointer;
 }
-.project-card:hover { border-color: rgba(193,127,79,0.4); transform: translateY(-4px); box-shadow: 0 16px 40px -12px rgba(0,0,0,0.5), 0 0 0 1px rgba(193,127,79,0.08); }
-.skill-card, .identity-card, .contact-strip, .scope-card { transition: border-color 0.25s, box-shadow 0.25s; }
-.skill-card:hover { border-color: rgba(193,127,79,0.35); box-shadow: 0 10px 30px -14px rgba(0,0,0,0.5); }
+.project-card.is-hidden { display: none; }
 .project-media {
-  aspect-ratio: 16/9; background: var(--surface2);
-  display: grid; place-items: center; color: var(--muted);
-  font-size: 0.78rem; text-align: center; padding: 12px;
+  aspect-ratio: 16 / 9; background: var(--bg2);
+  display: grid; place-items: center; overflow: hidden;
   border-bottom: 1px solid var(--border);
-  overflow: hidden;
 }
-.project-media svg { width: 28px; height: 28px; margin-bottom: 8px; color: var(--border); }
-.project-media img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.project-header { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px 0; }
-.project-icon { width: 30px; height: 30px; border-radius: 7px; background: var(--surface2); display: grid; place-items: center; color: var(--copper-lt); }
+.project-media img,
+.project-media svg { width: 100%; height: 100%; display: block; }
+.project-media img { object-fit: cover; transition: transform 0.35s ease; }
+.project-card:hover .project-media img { transform: scale(1.03); }
+.project-header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 16px 20px 0;
+}
+.project-icon {
+  width: 30px; height: 30px; border-radius: 7px;
+  background: var(--surface2); display: grid; place-items: center; color: var(--copper-lt);
+}
 .project-icon svg { width: 16px; height: 16px; }
-.project-badge { font-size: 0.68rem; font-weight: 600; color: var(--steel); background: rgba(74,124,150,0.12); border: 1px solid rgba(74,124,150,0.3); padding: 3px 9px; border-radius: 6px; }
-.project-badge.copper { color: var(--copper-lt); background: rgba(193,127,79,0.12); border-color: rgba(193,127,79,0.3); }
-.project-body { padding: 16px 20px 22px; }
-.project-body h3 { font-size: 1rem; font-weight: 700; color: var(--white); margin-bottom: 8px; }
-.project-body p { font-size: 0.85rem; color: var(--muted); line-height: 1.8; margin-bottom: 14px; }
-.project-tags { display: flex; flex-wrap: wrap; gap: 6px; }
-.ptag { font-size: 0.7rem; color: var(--text); background: var(--surface2); border: 1px solid var(--border); padding: 3px 9px; border-radius: 6px; }
+.project-cat-label {
+  font-size: 0.74rem; font-weight: 700; color: var(--steel); letter-spacing: 0.04em;
+}
+.project-cat-label.copper { color: var(--copper-lt); }
+.project-body { padding: 14px 20px 22px; display: flex; flex-direction: column; flex: 1; }
+.project-body h3 { font-size: 1.04rem; font-weight: 700; color: var(--white); margin-bottom: 8px; }
+.project-body p { font-size: 0.86rem; color: var(--muted); line-height: 1.8; margin-bottom: 14px; flex: 1; }
+.project-tech {
+  font-size: 0.78rem; font-weight: 600; color: var(--text);
+  margin-bottom: 14px;
+}
+.project-tech span { color: var(--copper); margin: 0 5px; }
+.project-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: auto; }
 .project-link {
   display: inline-flex; align-items: center; gap: 7px;
   font-size: 0.8rem; font-weight: 600; color: var(--copper-lt);
-  text-decoration: none; margin-top: 16px;
-  border: 1px solid rgba(193,127,79,0.35); padding: 7px 14px; border-radius: 8px;
-  transition: background 0.2s, border-color 0.2s;
+  text-decoration: none; border: 1px solid rgba(193, 127, 79, 0.38);
+  padding: 7px 14px; border-radius: 8px; transition: background 0.2s, border-color 0.2s;
 }
-.project-link:hover { background: rgba(193,127,79,0.1); border-color: rgba(193,127,79,0.6); }
-.project-link svg { width: 16px; height: 16px; flex-shrink: 0; }
+.project-link:hover { background: rgba(193, 127, 79, 0.12); border-color: var(--copper-lt); }
+.project-link svg { width: 15px; height: 15px; flex-shrink: 0; }
+.project-more {
+  margin-right: auto; font-size: 0.78rem; font-weight: 600; color: var(--muted);
+  background: none; border: none; font-family: var(--font); cursor: pointer;
+}
+.project-card:hover .project-more { color: var(--copper-lt); }
 
-.game-card { grid-column: 1 / -1; display: grid; grid-template-columns: 220px 1fr; gap: 0; }
+.game-card { grid-column: 1 / -1; display: grid; grid-template-columns: 220px 1fr; gap: 0; cursor: default; }
 .game-frame-wrap {
   background: #110a06; border-left: 1px solid var(--border);
   display: grid; place-items: center; padding: 18px;
 }
 .game-frame-wrap iframe { width: 100px; height: 186px; border: none; image-rendering: pixelated; border-radius: 6px; }
 .game-body { padding: 26px 28px; display: flex; flex-direction: column; justify-content: center; }
-.game-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
 .game-play-btn {
   display: inline-flex; align-items: center; gap: 8px;
   background: var(--copper); color: #0a0d11; font-weight: 700;
-  padding: 9px 20px; border-radius: 999px; text-decoration: none; font-size: 0.85rem;
+  padding: 8px 18px; border-radius: 999px; text-decoration: none; font-size: 0.84rem;
   transition: background 0.2s;
 }
 .game-play-btn:hover { background: var(--copper-lt); }
-.game-play-btn svg { width: 16px; height: 16px; flex-shrink: 0; }
-.game-actions .project-link { margin-top: 0; }
-.game-actions .project-link svg { width: 16px; height: 16px; }
+.game-play-btn svg { width: 15px; height: 15px; flex-shrink: 0; }
 @media (max-width: 680px) {
   .game-card { grid-template-columns: 1fr; }
   .game-frame-wrap { border-left: none; border-bottom: 1px solid var(--border); padding: 24px; }
 }
 
+/* PROJECT DETAIL MODAL */
+.project-modal-backdrop {
+  position: fixed; inset: 0; z-index: 500;
+  background: rgba(6, 9, 13, 0.84);
+  display: grid; place-items: center; padding: 20px;
+}
+.project-modal-backdrop[hidden] { display: none; }
+.project-modal {
+  width: min(620px, 100%); max-height: 90vh; overflow-y: auto;
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 16px; box-shadow: 0 32px 64px rgba(0, 0, 0, 0.72);
+}
+.project-modal-media {
+  aspect-ratio: 16 / 9; background: var(--bg2); border-bottom: 1px solid var(--border); overflow: hidden;
+}
+.project-modal-media img, .project-modal-media svg { width: 100%; height: 100%; object-fit: cover; display: block; }
+.project-modal-body { padding: 24px 26px; }
+.project-modal-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.project-modal-top h3 { font-size: 1.25rem; font-weight: 800; color: var(--white); }
+.modal-close-btn {
+  background: var(--surface2); color: var(--text); border: 1px solid var(--border);
+  width: 34px; height: 34px; border-radius: 8px; cursor: pointer; font-size: 1.1rem; line-height: 1; flex-shrink: 0;
+}
+.modal-close-btn:hover { border-color: var(--copper-lt); color: var(--copper-lt); }
+.project-modal-cat { font-size: 0.78rem; font-weight: 700; color: var(--copper-lt); margin-bottom: 10px; }
+.project-modal-desc { font-size: 0.94rem; color: var(--text); line-height: 1.85; margin-bottom: 16px; }
+.project-modal-points {
+  list-style: none; border-top: 1px solid var(--border); padding-top: 14px; margin-bottom: 18px;
+  display: grid; gap: 8px; font-size: 0.86rem; color: var(--muted);
+}
+.project-modal-points li::before { content: '— '; color: var(--copper-lt); font-weight: 700; }
+
 /* TIMELINE */
 .timeline { position: relative; padding-right: 28px; border-right: 2px solid var(--border); }
-.tl-item { position: relative; padding-bottom: 36px; }
-.tl-item:last-child { padding-bottom: 0; }
+.tl-item {
+  position: relative; margin-bottom: 24px;
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 18px 22px;
+}
+.tl-item:last-child { margin-bottom: 0; }
 .tl-item::before {
-  content: ''; position: absolute; right: -35px; top: 4px;
-  width: 10px; height: 10px; border-radius: 50%;
+  content: ''; position: absolute; right: -36px; top: 22px;
+  width: 11px; height: 11px; border-radius: 50%;
   background: var(--copper); border: 2px solid var(--bg);
   box-shadow: 0 0 0 2px var(--border);
 }
-.tl-stage { font-size: 0.78rem; font-weight: 700; color: var(--copper-lt); margin-bottom: 4px; }
-.tl-item h3 { font-size: 1.05rem; font-weight: 700; color: var(--white); margin-bottom: 6px; }
-.tl-item p { font-size: 0.9rem; color: var(--muted); max-width: 60ch; }
+.tl-stage { font-size: 0.76rem; font-weight: 700; color: var(--copper-lt); margin-bottom: 4px; }
+.tl-item h3 { font-size: 1.02rem; font-weight: 700; color: var(--white); margin-bottom: 6px; }
+.tl-item p { font-size: 0.88rem; color: var(--muted); max-width: 66ch; }
 
 /* CONTACT */
 .contact-strip {
   background: var(--surface); border: 1px solid var(--border);
-  border-radius: var(--radius); padding: 56px 32px; text-align: center;
+  border-radius: var(--radius); padding: 52px 32px; text-align: center;
 }
-.contact-icon { width: 52px; height: 52px; border-radius: 50%; background: var(--surface2); display: grid; place-items: center; margin: 0 auto 20px; color: var(--copper-lt); }
+.contact-icon {
+  width: 52px; height: 52px; border-radius: 50%;
+  background: var(--surface2); border: 1px solid var(--border);
+  display: grid; place-items: center; margin: 0 auto 18px; color: var(--copper-lt);
+}
 .contact-icon svg { width: 24px; height: 24px; }
-.contact-strip h2 { font-size: 1.5rem; font-weight: 700; color: var(--white); margin-bottom: 10px; }
-.contact-strip p { color: var(--muted); margin-bottom: 28px; }
-.cta-btn {
-  display: inline-flex; align-items: center; gap: 10px;
-  background: var(--copper); color: #0a0d11; font-weight: 700;
-  padding: 13px 28px; border-radius: 999px; text-decoration: none;
-  font-size: 0.92rem; transition: background 0.25s;
-}
-.cta-btn:hover { background: var(--copper-lt); }
-.cta-btn svg { width: 17px; height: 17px; }
+.contact-strip h2 { font-size: 1.5rem; font-weight: 800; color: var(--white); margin-bottom: 10px; }
+.contact-strip p { color: var(--muted); margin-bottom: 26px; max-width: 48ch; margin-inline: auto; }
+.contact-actions { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; align-items: center; }
 
 /* FOOTER */
 footer {
   padding: 32px 5%; display: flex; align-items: center; justify-content: space-between;
-  border-top: 1px solid var(--border); flex-wrap: wrap; gap: 16px;
+  border-top: 1px solid var(--border); flex-wrap: wrap; gap: 16px; position: relative; z-index: 2;
 }
 .footer-copy { font-size: 0.82rem; color: var(--muted); }
 .footer-copy span { color: var(--text); font-weight: 600; }
 .footer-links { display: flex; gap: 18px; }
-.footer-links a { display: inline-flex; align-items: center; gap: 7px; color: var(--muted); text-decoration: none; font-size: 0.85rem; transition: color 0.25s; }
+.footer-links a {
+  display: inline-flex; align-items: center; gap: 7px;
+  color: var(--muted); text-decoration: none; font-size: 0.85rem; transition: color 0.2s;
+}
 .footer-links a:hover { color: var(--copper-lt); }
 .footer-links svg { width: 17px; height: 17px; }
 
-.reveal { opacity: 0; transform: translateY(14px); transition: opacity 0.6s ease, transform 0.6s ease; }
+.reveal { opacity: 0; transform: translateY(14px); transition: opacity 0.55s ease, transform 0.55s ease; }
 .reveal.visible { opacity: 1; transform: translateY(0); }
 
-/* MOBILE */
-@media (max-width: 720px) {
+@media (max-width: 760px) {
   .nav-links { display: none; }
   .nav-toggle { display: grid; place-items: center; }
   nav.open .nav-links {
@@ -401,11 +596,10 @@ footer {
     background: var(--bg2); border-bottom: 1px solid var(--border); padding: 18px 5%; gap: 14px; align-items: flex-start;
   }
 }
-@media (max-width: 400px) {
+@media (max-width: 420px) {
   section { padding: 72px 0; }
-  .hero { min-height: 86vh; }
   .timeline { padding-right: 22px; }
-  .tl-item::before { right: -29px; }
+  .tl-item::before { right: -30px; }
   .contact-strip { padding: 40px 18px; }
 }
 </style>
@@ -415,13 +609,13 @@ footer {
 <canvas id="circuit-canvas" aria-hidden="true"></canvas>
 
 <nav id="site-nav">
-  <div class="nav-logo">
+  <a href="#home" class="nav-logo" onclick="scrollToSection('home'); return false;">
     HP
     <div class="emo-eyes" aria-hidden="true">
       <div class="emo-eye"><div class="emo-pupil" id="emo-pupil-l"></div></div>
       <div class="emo-eye"><div class="emo-pupil" id="emo-pupil-r"></div></div>
     </div>
-  </div>
+  </a>
   <ul class="nav-links">
     <li><button onclick="scrollToSection('home')">خانه</button></li>
     <li><button onclick="scrollToSection('about')">درباره</button></li>
@@ -429,51 +623,63 @@ footer {
     <li><button onclick="scrollToSection('projects')">پروژه‌ها</button></li>
     <li><button onclick="scrollToSection('journey')">مسیر</button></li>
   </ul>
-  <button class="nav-toggle" id="nav-toggle" aria-label="باز کردن منو" aria-expanded="false">
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
-  </button>
+  <div class="nav-end">
+    <button class="nav-cta" type="button" onclick="scrollToSection('contact')">تماس</button>
+    <button class="nav-toggle" id="nav-toggle" aria-label="باز کردن منو" aria-expanded="false">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+    </button>
+  </div>
 </nav>
 
 <!-- HERO -->
 <section class="hero" id="home">
-  <div>
-    <div class="hero-tag">
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M4.9 4.9l2.8 2.8M16.3 16.3l2.8 2.8M2 12h4M18 12h4M4.9 19.1l2.8-2.8M16.3 7.7l2.8-2.8"/></svg>
-      مهندس برق · سازنده · کاوشگر
-    </div>
-    <h1 class="hero-name">هادی پاشایی</h1>
-    <div class="hero-typewriter">
-      <span id="typewriter-text"></span><span class="cursor">|</span>
-    </div>
-    <div class="hero-chips">
-      <div class="chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="7" width="16" height="12" rx="2"/><path d="M9 7V4h6v3M9 13h.01M15 13h.01M9 17h6"/></svg>رباتیک</div>
-      <div class="chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>PLC صنعتی</div>
-      <div class="chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a5 5 0 0 0-5 5v2a5 5 0 0 0 5 5 5 5 0 0 0 5-5V7a5 5 0 0 0-5-5zM7 14v1a5 5 0 0 0 5 5M17 14v1a5 5 0 0 1-5 5"/></svg>Python</div>
-      <div class="chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l8 4v6c0 5-3.5 8-8 10-4.5-2-8-5-8-10V6l8-4z"/></svg>امنیت سایبری</div>
-      <div class="chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>Linux</div>
-    </div>
-    <div class="scope-card reveal" id="scope-card">
-      <div class="scope-head">
-        <h3>اسیلوسکوپ</h3>
-        <span>موس رو روی صفحه ببر — فرکانس و شکل موج عوض می‌شه</span>
+  <div class="hero-inner">
+    <div class="hero-copy">
+      <div class="hero-kicker">مهندس برق · اتوماسیون صنعتی و رباتیک</div>
+      <h1 class="hero-name">هادی پاشایی</h1>
+      <div class="hero-typewriter">
+        <span id="typewriter-text"></span><span class="cursor">|</span>
       </div>
-      <canvas id="scope-canvas"></canvas>
-      <div class="scope-readout">
-        <div>شکل موج: <b id="scope-wave">Sine</b></div>
-        <div>فرکانس: <b id="scope-freq">1.0 Hz</b></div>
-        <div>دامنه: <b id="scope-amp">50%</b></div>
+      <p class="hero-summary">
+        طراحی و پیاده‌سازی سیستم‌های کنترلی، سخت‌افزار تعبیه‌شده و ابزارهای نرم‌افزاری با رویکرد عملی و مهندسی؛ از مدار و PLC تا پایتون و لینوکس.
+      </p>
+      <div class="hero-disciplines">
+        <span>رباتیک و آردوینو</span><span class="dot">·</span>
+        <span>PLC صنعتی</span><span class="dot">·</span>
+        <span>Python</span><span class="dot">·</span>
+        <span>امنیت سایبری</span><span class="dot">·</span>
+        <span>Linux</span>
+      </div>
+      <div class="hero-cta-row">
+        <button class="btn-primary" type="button" onclick="scrollToSection('projects')">
+          مشاهده پروژه‌ها
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+        </button>
+        <a href="https://t.me/Hadipashaw" target="_blank" rel="noopener" class="btn-secondary">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z"/></svg>
+          پیام در تلگرام
+        </a>
       </div>
     </div>
-    <div class="hero-scroll">
-      <button class="scroll-btn" onclick="scrollToSection('about')">
-        <span>کاوش کن</span>
-        <div class="scroll-line"></div>
-      </button>
+
+    <!-- HANGING 3D NAME BADGE (Open & Borderless, Suspended from Top) -->
+    <div class="badge-hang-col">
+      <div class="badge-hang-stage" id="badge-3d-stage" title="بکشید تا بچرخد · کلیک کنید تا پشت کارت را ببینید">
+        <canvas id="badge-3d-canvas" aria-label="کارت شناسایی سه‌بعدی آویزان هادی پاشایی"></canvas>
+        <div class="badge-2d-fallback" id="badge-2d-fallback" hidden>
+          <div>
+            <!-- برای جایگزینی با عکس خودتان در گیت‌هاب، فایل assets/images/profile.jpg را آپلود کنید -->
+            <img id="badge-fallback-img" src="assets/images/profile.jpg" alt="هادی پاشایی">
+            <div style="color:var(--white);font-weight:800;">هادی پاشایی</div>
+            <div style="color:var(--copper-lt);font-size:0.84rem;">Electrical Engineer · PLC &amp; Robotics</div>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 </section>
 
-<!-- ABOUT -->
+<!-- ABOUT + FUNCTIONAL SIGNAL GENERATOR -->
 <section id="about">
   <div class="container">
     <div class="reveal">
@@ -485,13 +691,13 @@ footer {
       <div class="reveal">
         <div class="identity-card">
           <div class="id-avatar">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a8 8 0 0 1 16 0v1"/></svg>
+            <img id="about-profile-img" src="assets/images/profile.jpg" alt="هادی پاشایی — مهندس برق">
           </div>
           <div class="id-name">هادی پاشایی</div>
-          <div class="id-role">Electrical Engineer & Builder</div>
+          <div class="id-role">Electrical Engineer &amp; Builder</div>
           <div class="id-stats">
-            <div class="id-stat"><div class="val">برق</div><div class="lbl">رشته تحصیلی</div></div>
-            <div class="id-stat"><div class="val">10+</div><div class="lbl">پروژه انجام‌شده</div></div>
+            <div class="id-stat"><div class="val">مهندسی برق</div><div class="lbl">رشته تحصیلی</div></div>
+            <div class="id-stat"><div class="val">10+</div><div class="lbl">پروژه عملی</div></div>
           </div>
         </div>
       </div>
@@ -499,6 +705,29 @@ footer {
         <p>بچه که بودم همیشه یه چیزی رو باز می‌کردم ببینم تو چی هست. اسباب‌بازی، رادیو، هرچی — مهم نبود بعدش بتونم دوباره ببندمش یا نه. همین عادت، بدون اینکه خودم بفهمم، تبدیل شد به علاقه به سخت‌افزار و رباتیک، و در نهایت کشوندم سمت <span class="highlight">مهندسی برق</span>.</p>
         <p>الان هم درس می‌خونم، هم دنبال یه کار صنعتی‌ام — جایی که بشه با <span class="highlight">PLC</span>، آردوینو و سیستم‌های تعبیه‌شده واقعاً دست به کار شد، نه فقط تئوری. موازیش با <span class="highlight">پایتون</span> ابزارهای کوچیک برای خودم می‌سازم، و تو اوقات فراغت هم سراغ <span class="highlight">امنیت سایبری</span> و <span class="highlight">لینوکس</span> می‌رم — بیشتر از سر کنجکاوی تا تخصص رسمی.</p>
         <p>توی بخش پروژه‌ها، بخشی از کارهایی که تو حوزه‌های سخت‌افزار، اتوماسیون صنعتی، امنیت و توسعه نرم‌افزار انجام دادم رو قرار دادم تا نگاه روشن‌تری به مهارت‌های عملی من داشته باشید.</p>
+      </div>
+    </div>
+
+    <!-- FUNCTIONAL OSCILLOSCOPE / SIGNAL GENERATOR -->
+    <div class="scope-card reveal" id="scope-card">
+      <div class="scope-head">
+        <div class="scope-head-copy">
+          <h3>اسیلوسکوپ و مولد سیگنال تعاملی</h3>
+          <span>موس یا انگشت را روی صفحه حرکت دهید تا فرکانس و دامنه تغییر کند، یا نوع موج را انتخاب کنید</span>
+        </div>
+        <div class="scope-controls" role="group" aria-label="تنظیمات شکل موج">
+          <button class="scope-btn active" type="button" data-wave="sine">Sine</button>
+          <button class="scope-btn" type="button" data-wave="square">Square</button>
+          <button class="scope-btn" type="button" data-wave="triangle">Triangle</button>
+          <button class="scope-btn" type="button" id="scope-pause-btn">توقف</button>
+        </div>
+      </div>
+      <canvas id="scope-canvas"></canvas>
+      <div class="scope-readout">
+        <div>شکل موج: <b id="scope-wave">Sine</b></div>
+        <div>فرکانس: <b id="scope-freq">1.2 Hz</b></div>
+        <div>دامنه: <b id="scope-amp">55%</b></div>
+        <div>وضعیت: <b id="scope-state">در حال اجرا</b></div>
       </div>
     </div>
   </div>
@@ -515,50 +744,51 @@ footer {
     <div class="skills-grid">
       <div class="skill-card reveal">
         <div class="skill-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></div>
-        <h3>PLC & Industrial Automation</h3>
-        <p>برنامه‌نویسی PLC با Ladder، STL و FBD. کار با سیستم‌های کنترل صنعتی.</p>
-        <span class="skill-level">تجربه عملی</span>
+        <h3>PLC &amp; Industrial Automation</h3>
+        <p>برنامه‌نویسی PLC با Ladder، STL و FBD، طراحی منطق فرمان و راه‌اندازی مدارهای کنترل صنعتی.</p>
+        <div class="skill-meta"><span>اتوماسیون صنعتی</span><span class="track">تجربه عملی</span></div>
       </div>
       <div class="skill-card reveal">
         <div class="skill-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"/></svg></div>
-        <h3>Arduino & Embedded Systems</h3>
-        <p>طراحی پروژه‌های سخت‌افزاری، کنترل سنسورها و سیستم‌های میکروکنترلری.</p>
-        <span class="skill-level">تجربه عملی</span>
+        <h3>Arduino &amp; Embedded Systems</h3>
+        <p>طراحی پروژه‌های سخت‌افزاری، خواندن و کالیبراسیون سنسورها و پیاده‌سازی سیستم‌های میکروکنترلری.</p>
+        <div class="skill-meta"><span>سخت‌افزار</span><span class="track">تجربه عملی</span></div>
       </div>
       <div class="skill-card reveal">
         <div class="skill-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a5 5 0 0 0-5 5v2a5 5 0 0 0 5 5 5 5 0 0 0 5-5V7a5 5 0 0 0-5-5zM7 14v1a5 5 0 0 0 5 5M17 14v1a5 5 0 0 1-5 5"/></svg></div>
-        <h3>Python</h3>
-        <p>اسکریپت‌نویسی، اتوماسیون و ارتباط نرم‌افزار با سخت‌افزار.</p>
-        <span class="skill-level">تجربه عملی</span>
+        <h3>Python &amp; Automation</h3>
+        <p>اسکریپت‌نویسی، توسعه ربات‌های تلگرامی، خودکارسازی تسک‌ها و ارتباط سریال نرم‌افزار با سخت‌افزار.</p>
+        <div class="skill-meta"><span>نرم‌افزار</span><span class="track">تجربه عملی</span></div>
       </div>
       <div class="skill-card reveal">
         <div class="skill-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="7" width="16" height="12" rx="2"/><path d="M9 7V4h6v3M9 13h.01M15 13h.01M9 17h6"/></svg></div>
-        <h3>Robotics & AI</h3>
-        <p>طراحی ربات، سیستم احساسات و انیمیشن OLED، ترکیب AI با سخت‌افزار.</p>
-        <span class="skill-level">در حال یادگیری</span>
+        <h3>Robotics &amp; Interactive Hardware</h3>
+        <p>طراحی ربات رومیزی، سیستم احساسات و انیمیشن نمایشگر OLED، و ترکیب منطق هوشمند با بدنه فیزیکی.</p>
+        <div class="skill-meta"><span>رباتیک</span><span class="track">تجربه عملی</span></div>
       </div>
       <div class="skill-card reveal">
         <div class="skill-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l8 4v6c0 5-3.5 8-8 10-4.5-2-8-5-8-10V6l8-4z"/></svg></div>
-        <h3>Cybersecurity & Linux</h3>
-        <p>فعالیت در حوزه امنیت سایبری، کار با توزیع‌های لینوکس.</p>
-        <span class="skill-level">در حال یادگیری</span>
+        <h3>Cybersecurity &amp; Linux</h3>
+        <p>کار با توزیع‌های لینوکس، تحلیل ترافیک شبکه، پایش سیستم‌ها و تست نفوذ مقدماتی.</p>
+        <div class="skill-meta"><span>سیستم و شبکه</span><span class="track">در حال توسعه</span></div>
       </div>
       <div class="skill-card reveal">
         <div class="skill-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></div>
-        <h3>Web (HTML & CSS)</h3>
-        <p>ساخت رابط‌های وب و صفحات پورتفولیو.</p>
-        <span class="skill-level">تجربه عملی</span>
+        <h3>Web &amp; UI Engineering</h3>
+        <p>ساخت رابط‌های وب سریع، صفحات پورتفولیو و ابزارهای تعاملی با HTML، CSS و JavaScript خالص.</p>
+        <div class="skill-meta"><span>وب</span><span class="track">تجربه عملی</span></div>
       </div>
     </div>
+
     <div style="margin-top: 44px;" class="reveal">
-      <div class="section-label" style="margin-bottom: 18px;">زبان‌ها و ابزارها</div>
+      <div class="section-label" style="margin-bottom: 16px;">زبان‌ها و ابزارها</div>
       <div class="lang-grid">
-        <div class="lang-pill"><span class="lang-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a5 5 0 0 0-5 5v2a5 5 0 0 0 5 5 5 5 0 0 0 5-5V7a5 5 0 0 0-5-5z"/></svg></span><div><div class="lang-name">Python</div><div class="lang-type">General Purpose</div></div></div>
+        <div class="lang-pill"><span class="lang-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a5 5 0 0 0-5 5v2a5 5 0 0 0 5 5 5 5 0 0 0 5-5V7a5 5 0 0 0-5-5z"/></svg></span><div><div class="lang-name">Python</div><div class="lang-type">Scripting &amp; Bots</div></div></div>
         <div class="lang-pill"><span class="lang-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"/></svg></span><div><div class="lang-name">Arduino (C++)</div><div class="lang-type">Embedded</div></div></div>
         <div class="lang-pill"><span class="lang-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="12" rx="2"/></svg></span><div><div class="lang-name">Ladder Logic</div><div class="lang-type">PLC / Industrial</div></div></div>
         <div class="lang-pill"><span class="lang-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 18V6l8 6 8-6v12"/></svg></span><div><div class="lang-name">FBD</div><div class="lang-type">PLC / Industrial</div></div></div>
         <div class="lang-pill"><span class="lang-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h10M4 18h7"/></svg></span><div><div class="lang-name">STL</div><div class="lang-type">PLC / Industrial</div></div></div>
-        <div class="lang-pill"><span class="lang-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></span><div><div class="lang-name">HTML & CSS</div><div class="lang-type">Web</div></div></div>
+        <div class="lang-pill"><span class="lang-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></span><div><div class="lang-name">HTML &amp; CSS &amp; JS</div><div class="lang-type">Web</div></div></div>
       </div>
     </div>
   </div>
@@ -567,123 +797,201 @@ footer {
 <!-- PROJECTS -->
 <section id="projects">
   <div class="container">
-    <div class="reveal">
-      <div class="section-label">پروژه‌ها</div>
-      <h2 class="section-title">چیزهایی که ساخته‌ام</h2>
-      <div class="section-line"></div>
+    <div class="reveal projects-head">
+      <div>
+        <div class="section-label">پروژه‌ها</div>
+        <h2 class="section-title">چیزهایی که ساخته‌ام</h2>
+        <div class="section-line"></div>
+      </div>
+      <div class="project-filters" role="group" aria-label="فیلتر پروژه‌ها">
+        <button class="filter-btn active" type="button" data-filter="all">همه</button>
+        <button class="filter-btn" type="button" data-filter="hardware">رباتیک و سخت‌افزار</button>
+        <button class="filter-btn" type="button" data-filter="plc">اتوماسیون PLC</button>
+        <button class="filter-btn" type="button" data-filter="web">وب و موبایل</button>
+        <button class="filter-btn" type="button" data-filter="tools">امنیت و ابزار</button>
+      </div>
     </div>
+
     <div class="projects-grid">
-      <div class="project-card reveal">
+      <article class="project-card reveal" data-category="hardware" data-project-id="emochi">
         <div class="project-media">
           <img src="assets/images/emochi.webp" alt="ربات رومیزی تعاملی EMOchi مبتنی بر آردوینو و نمایشگر OLED" loading="lazy">
         </div>
-        <div class="project-header"><div class="project-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="7" width="16" height="12" rx="2"/><path d="M9 7V4h6v3M9 13h.01M15 13h.01"/></svg></div><div class="project-badge copper">robotics</div></div>
+        <div class="project-header">
+          <div class="project-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="7" width="16" height="12" rx="2"/><path d="M9 7V4h6v3M9 13h.01M15 13h.01"/></svg></div>
+          <div class="project-cat-label copper">ROBOTICS</div>
+        </div>
         <div class="project-body">
           <h3>ربات EMO — پروژه شخصی</h3>
-          <p>ربات رومیزی تعاملی مجهز به نمایشگر OLED، سنسورهای لمسی و نوری که با سیستم انیمیشن چهره در ++C و آردوینو احساسات و واکنش‌های پویا را به محیط نمایش می‌دهد.</p>
-          <div class="project-tags"><span class="ptag">Arduino</span><span class="ptag">OLED</span><span class="ptag">C++</span></div>
-          <a href="https://github.com/hadipashaw/EMOchi" target="_blank" rel="noopener" class="project-link">
-            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg>
-            مشاهده روی گیت‌هاب
-          </a>
+          <p>ربات رومیزی تعاملی مجهز به نمایشگر OLED، سنسورهای لمسی و نوری که با سیستم انیمیشن چهره در ++C و آردوینو واکنش‌های پویا نمایش می‌دهد.</p>
+          <div class="project-tech">Arduino<span>·</span>OLED<span>·</span>C++</div>
+          <div class="project-actions">
+            <a href="https://github.com/hadipashaw/EMOchi" target="_blank" rel="noopener" class="project-link">
+              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg>
+              گیت‌هاب
+            </a>
+            <button type="button" class="project-more">جزئیات بیشتر ←</button>
+          </div>
         </div>
-      </div>
-      <div class="project-card reveal">
+      </article>
+
+      <article class="project-card reveal" data-category="plc" data-project-id="plc">
         <div class="project-media">
           <img src="assets/images/plc.webp" alt="تابلو برق و برنامه‌نویسی PLC اتوماسیون صنعتی" loading="lazy">
         </div>
-        <div class="project-header"><div class="project-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></div><div class="project-badge">industrial</div></div>
+        <div class="project-header">
+          <div class="project-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></div>
+          <div class="project-cat-label">INDUSTRIAL PLC</div>
+        </div>
         <div class="project-body">
           <h3>پروژه‌های PLC صنعتی</h3>
-          <p>طراحی منطق کنترل فرآیندها، راه‌اندازی مدارهای فرمان صنعتی و برنامه‌نویسی کنترلرهای منطقی قابل برنامه‌ریزی با زبان‌های استاندارد Ladder، FBD و STL.</p>
-          <div class="project-tags"><span class="ptag">Ladder</span><span class="ptag">FBD</span><span class="ptag">STL</span></div>
+          <p>طراحی منطق کنترل فرآیندها، راه‌اندازی مدارهای فرمان صنعتی و برنامه‌نویسی کنترلرها با زبان‌های استاندارد Ladder، FBD و STL.</p>
+          <div class="project-tech">Ladder<span>·</span>FBD<span>·</span>STL</div>
+          <div class="project-actions">
+            <button type="button" class="project-more">جزئیات فنی ←</button>
+          </div>
         </div>
-      </div>
-      <div class="project-card reveal">
-        <div class="project-media" role="img" aria-label="پروژه‌های امنیت سایبری و ابزارهای شبکه در لینوکس">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M12 2l8 4v6c0 5-3.5 8-8 10-4.5-2-8-5-8-10V6l8-4z"/></svg>
-          امنیت شبکه و لینوکس
+      </article>
+
+      <article class="project-card reveal" data-category="tools" data-project-id="security">
+        <div class="project-media" aria-label="محیط ترمینال لینوکس و تحلیل شبکه">
+          <svg viewBox="0 0 400 225" width="100%" height="100%" style="direction:ltr;unicode-bidi:isolate;" xmlns="http://www.w3.org/2000/svg" role="img" aria-hidden="true">
+            <defs>
+              <linearGradient id="secBg" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#0b1016"/>
+                <stop offset="100%" stop-color="#131c26"/>
+              </linearGradient>
+              <clipPath id="termClip">
+                <rect x="24" y="22" width="352" height="181" rx="10"/>
+              </clipPath>
+            </defs>
+            <rect width="400" height="225" fill="url(#secBg)"/>
+            <g stroke="rgba(193,127,79,0.14)" stroke-width="1">
+              <line x1="0" y1="45" x2="400" y2="45"/><line x1="0" y1="90" x2="400" y2="90"/>
+              <line x1="0" y1="135" x2="400" y2="135"/><line x1="0" y1="180" x2="400" y2="180"/>
+              <line x1="80" y1="0" x2="80" y2="225"/><line x1="160" y1="0" x2="160" y2="225"/>
+              <line x1="240" y1="0" x2="240" y2="225"/><line x1="320" y1="0" x2="320" y2="225"/>
+            </g>
+            <rect x="24" y="22" width="352" height="181" rx="10" fill="#0d131a" stroke="#283545" stroke-width="1.5"/>
+            <g clip-path="url(#termClip)" direction="ltr">
+              <rect x="24" y="22" width="352" height="28" fill="#151e28"/>
+              <circle cx="44" cy="36" r="4.5" fill="#c17f4f"/>
+              <circle cx="60" cy="36" r="4.5" fill="#4a7c96"/>
+              <circle cx="76" cy="36" r="4.5" fill="#3b4958"/>
+              <text x="358" y="40" fill="#7b8794" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" text-anchor="end">linux-netsec</text>
+              <text x="42" y="78" fill="#e0a874" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11">$ tcpdump -i eth0 -nn port 443</text>
+              <text x="42" y="102" fill="#7b8794" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.2">14:22:08.19 IP 10.0.4.12 &gt; 10.0.4.1: ACK</text>
+              <text x="42" y="126" fill="#4a7c96" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.2">14:22:08.44 [OK] Firewall rule verified</text>
+              <text x="42" y="152" fill="#e0a874" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11">$ systemctl status ssh-audit.service</text>
+              <text x="42" y="176" fill="#c7d0d9" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.2">active (running) — 0 anomalies</text>
+            </g>
+          </svg>
         </div>
-        <div class="project-header"><div class="project-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l8 4v6c0 5-3.5 8-8 10-4.5-2-8-5-8-10V6l8-4z"/></svg></div><div class="project-badge">security</div></div>
+        <div class="project-header">
+          <div class="project-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l8 4v6c0 5-3.5 8-8 10-4.5-2-8-5-8-10V6l8-4z"/></svg></div>
+          <div class="project-cat-label">SECURITY · LINUX</div>
+        </div>
         <div class="project-body">
-          <h3>پروژه‌های امنیت سایبری</h3>
-          <p>تحلیل ترافیک شبکه، تست نفوذ مقدماتی و توسعه اسکریپت‌های خودکارسازی امنیت و پایش سیستم‌ها در محیط‌های مبتنی بر لینوکس.</p>
-          <div class="project-tags"><span class="ptag">Linux</span><span class="ptag">Networking</span></div>
+          <h3>پروژه‌های امنیت سایبری و لینوکس</h3>
+          <p>تحلیل ترافیک شبکه، بررسی امنیت سرویس‌ها و نوشتن اسکریپت‌های خودکارسازی پایش سیستم در محیط‌های مبتنی بر لینوکس.</p>
+          <div class="project-tech">Linux<span>·</span>Networking<span>·</span>Bash</div>
+          <div class="project-actions">
+            <button type="button" class="project-more">جزئیات فنی ←</button>
+          </div>
         </div>
-      </div>
-      <div class="project-card reveal">
+      </article>
+
+      <article class="project-card reveal" data-category="web" data-project-id="artibaft">
         <div class="project-media">
           <img src="assets/images/artibaft.webp" alt="رابط کاربری وبسایت فروشگاه دست‌سازه‌های آرتی‌بافت" loading="lazy">
         </div>
-        <div class="project-header"><div class="project-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></div><div class="project-badge copper">web</div></div>
+        <div class="project-header">
+          <div class="project-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></div>
+          <div class="project-cat-label copper">WEB DESIGN</div>
+        </div>
         <div class="project-body">
           <h3>وبسایت آرتی‌بافت</h3>
-          <p>طراحی و توسعه رابط کاربری واکنش‌گرا و بهینه‌سازی سئو برای فروشگاه آنلاین محصولات دست‌ساز آرتی‌بافت با تمرکز بر سرعت بارگذاری و تجربه کاربری.</p>
-          <div class="project-tags"><span class="ptag">Web Design</span><span class="ptag">HTML/CSS</span></div>
-          <a href="http://artibaft.ai.studio/" target="_blank" rel="noopener" class="project-link">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
-            مشاهده سایت
-          </a>
+          <p>طراحی و توسعه رابط کاربری واکنش‌گرا و بهینه‌سازی سئو برای فروشگاه آنلاین محصولات دست‌ساز آرتی‌بافت با تمرکز بر سرعت بارگذاری.</p>
+          <div class="project-tech">Web Design<span>·</span>HTML/CSS<span>·</span>SEO</div>
+          <div class="project-actions">
+            <a href="http://artibaft.ai.studio/" target="_blank" rel="noopener" class="project-link">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
+              مشاهده سایت
+            </a>
+            <button type="button" class="project-more">جزئیات ←</button>
+          </div>
         </div>
-      </div>
-      <div class="project-card reveal">
+      </article>
+
+      <article class="project-card reveal" data-category="web" data-project-id="uniclass">
         <div class="project-media">
           <img src="assets/images/uniclass.webp" alt="نمای محیط کاربری اپلیکیشن اندروید یونی‌کلاس برای زمان‌بندی کلاس‌های دانشگاه" loading="lazy">
         </div>
-        <div class="project-header"><div class="project-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/></svg></div><div class="project-badge">mobile</div></div>
+        <div class="project-header">
+          <div class="project-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/></svg></div>
+          <div class="project-cat-label">MOBILE APP</div>
+        </div>
         <div class="project-body">
           <h3>یونی‌کلاس (Uniclass)</h3>
           <p>اپلیکیشن اندرویدی برای مدیریت برنامه هفتگی دانشجویان با سیستم هشدار هوشمند و یادآور دقیق زمان شروع کلاس‌های دانشگاهی.</p>
-          <div class="project-tags"><span class="ptag">Android</span><span class="ptag">Alarm/Reminders</span></div>
-          <a href="https://github.com/hadipashaw/uniClasses" target="_blank" rel="noopener" class="project-link">
-            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg>
-            مشاهده روی گیت‌هاب
-          </a>
+          <div class="project-tech">Android<span>·</span>Schedule<span>·</span>Reminders</div>
+          <div class="project-actions">
+            <a href="https://github.com/hadipashaw/uniClasses" target="_blank" rel="noopener" class="project-link">
+              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg>
+              گیت‌هاب
+            </a>
+            <button type="button" class="project-more">جزئیات ←</button>
+          </div>
         </div>
-      </div>
-      <div class="project-card reveal">
+      </article>
+
+      <article class="project-card reveal" data-category="tools" data-project-id="telegram-bot">
         <div class="project-media">
           <img src="assets/images/telegram-bot.webp" alt="ربات تلگرامی ارسال پیام ناشناس مبتنی بر معماری سرورلس" loading="lazy">
         </div>
-        <div class="project-header"><div class="project-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 3L2 10.5l6.5 2.5L18 6l-8 9v5l3-3 4 2z"/></svg></div><div class="project-badge">bot</div></div>
+        <div class="project-header">
+          <div class="project-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 3L2 10.5l6.5 2.5L18 6l-8 9v5l3-3 4 2z"/></svg></div>
+          <div class="project-cat-label">PYTHON BOT</div>
+        </div>
         <div class="project-body">
           <h3>ربات ناشناس تلگرام</h3>
-          <p>سرویس پیام‌رسان ناشناس مبتنی بر Python و Telegram Bot API با معماری سرورلس و ذخیره‌سازی ابری جهت مدیریت پیام‌ها بدون نیاز به پایگاه داده سنتی.</p>
-          <div class="project-tags"><span class="ptag">Python</span><span class="ptag">Telegram Bot API</span><span class="ptag">Serverless</span></div>
-          <div class="game-actions">
+          <p>سرویس پیام‌رسان ناشناس مبتنی بر Python و Telegram Bot API با معماری سرورلس جهت مدیریت و ارسال پیام بدون نیاز به سرور سنتی.</p>
+          <div class="project-tech">Python<span>·</span>Bot API<span>·</span>Serverless</div>
+          <div class="project-actions">
             <a href="https://t.me/nammeh_resan_bot" target="_blank" rel="noopener" class="game-play-btn">
-              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z"/></svg>
               رفتن به ربات
             </a>
             <a href="https://github.com/hadipashaw/anonymous-telegram-bot" target="_blank" rel="noopener" class="project-link">
-              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg>
-              مشاهده روی گیت‌هاب
+              گیت‌هاب
             </a>
           </div>
         </div>
-      </div>
+      </article>
 
-      <div class="project-card game-card reveal">
+      <article class="project-card game-card reveal" data-category="web" data-project-id="decoded">
         <div class="game-frame-wrap">
           <iframe src="https://hadipashaw.github.io/siddubey-decoder/" title="Decoded — بازی پیکسلی" loading="lazy"></iframe>
         </div>
         <div class="game-body">
-          <div class="project-header" style="padding:0 0 10px;"><div class="project-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="12" rx="3"/><circle cx="8" cy="13" r="1.5"/><circle cx="16" cy="11" r="1" fill="currentColor"/><circle cx="18" cy="14" r="1" fill="currentColor"/></svg></div><div class="project-badge copper">game</div></div>
-          <h3 style="font-size:1.1rem; font-weight:700; color:var(--white); margin-bottom:8px;">Decoded</h3>
-          <p style="font-size:0.88rem; color:var(--muted); line-height:1.8; margin-bottom:0;">یه بازی پیکسلی کوچیک که کامل با کد خام (بدون فریم‌ورک و بدون موتور بازی) ساختمش — کل منطق و رندر توی کمتر از چند کیلوبایت جاوااسکریپت خالص. همین کنار می‌تونی بازیش کنی.</p>
-          <div class="project-tags" style="margin-top:14px;"><span class="ptag">Canvas API</span><span class="ptag">Vanilla JS</span><span class="ptag">Pixel Art</span></div>
-          <div class="game-actions">
+          <div class="project-header" style="padding:0 0 10px;">
+            <div class="project-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="12" rx="3"/><circle cx="8" cy="13" r="1.5"/><circle cx="16" cy="11" r="1" fill="currentColor"/><circle cx="18" cy="14" r="1" fill="currentColor"/></svg></div>
+            <div class="project-cat-label copper">VANILLA JS GAME</div>
+          </div>
+          <h3>Decoded — بازی پیکسلی</h3>
+          <p>یه بازی پیکسلی کوچیک که کامل با کد خام (بدون فریم‌ورک و بدون موتور بازی) ساختمش — کل منطق و رندر توی کمتر از چند کیلوبایت جاوااسکریپت خالص. همین کنار می‌تونی بازیش کنی.</p>
+          <div class="project-tech">Canvas API<span>·</span>Vanilla JS<span>·</span>Pixel Art</div>
+          <div class="project-actions">
             <a href="https://hadipashaw.github.io/siddubey-decoder/" target="_blank" rel="noopener" class="game-play-btn">
               <svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
               بازی تمام‌صفحه
             </a>
             <a href="https://github.com/hadipashaw/siddubey-decoder" target="_blank" rel="noopener" class="project-link">
               <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg>
-              مشاهده روی گیت‌هاب
+              گیت‌هاب
             </a>
           </div>
         </div>
-      </div>
+      </article>
     </div>
   </div>
 </section>
@@ -700,45 +1008,53 @@ footer {
       <div class="tl-item">
         <div class="tl-stage">مرحله ۱</div>
         <h3>اولین جرقه — الکترونیک</h3>
-        <p>آشنایی با مدارها، لحیم‌کاری و اولین پروژه‌های ساده.</p>
+        <p>آشنایی با مدارها، قطعات الکترونیکی، لحیم‌کاری و ساخت اولین پروژه‌های ساده روی بردبورد.</p>
       </div>
       <div class="tl-item">
         <div class="tl-stage">مرحله ۲</div>
         <h3>ورود به آردوینو و برنامه‌نویسی</h3>
-        <p>اولین برد آردوینو، یادگیری ++C، HTML و CSS.</p>
+        <p>شروع کار با میکروکنترلرها، یادگیری ++C برای سخت‌افزار و آشنایی با مبانی وب (HTML و CSS).</p>
       </div>
       <div class="tl-item">
         <div class="tl-stage">مرحله ۳</div>
         <h3>دنیای صنعت — PLC</h3>
-        <p>ورود به اتوماسیون صنعتی، یادگیری Ladder، FBD و STL.</p>
+        <p>ورود به اتوماسیون صنعتی، یادگیری زبان‌های Ladder، FBD و STL و منطق مدارهای فرمان.</p>
       </div>
       <div class="tl-item">
         <div class="tl-stage">مرحله ۴</div>
         <h3>امنیت سایبری و لینوکس</h3>
-        <p>کار با لینوکس و ابزارهای امنیت شبکه.</p>
+        <p>کار روزمره با لینوکس، شبکه و نوشتن ابزارهای اتوماسیون و بررسی امنیت سیستم‌ها با پایتون.</p>
       </div>
       <div class="tl-item">
         <div class="tl-stage">الان</div>
-        <h3>مهندسی برق + دنبال کار صنعتی</h3>
-        <p>تحصیل در مهندسی برق، ترکیب تجربه‌های صنعت و نرم‌افزار، و جستجوی فرصت کار صنعتی.</p>
+        <h3>مهندسی برق + پروژه‌های صنعتی و نرم‌افزاری</h3>
+        <p>تحصیل در رشته مهندسی برق، ترکیب تجربه‌های صنعتی و نرم‌افزاری، و آماده همکاری در پروژه‌های فنی.</p>
       </div>
     </div>
   </div>
 </section>
 
 <!-- CONTACT -->
-<section>
+<section id="contact">
   <div class="container">
     <div class="contact-strip reveal">
       <div class="contact-icon">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>
       </div>
-      <h2>پیامم بده</h2>
-      <p>سوال، پروژه، یا هر چیزی که داری — تلگرام سریع‌ترین راهه.</p>
-      <a href="https://t.me/Hadipashaw" target="_blank" rel="noopener" class="cta-btn">
-        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z"/></svg>
-        پیام در تلگرام
-      </a>
+      <h2>در ارتباط باشیم</h2>
+      <p>برای همکاری صنعتی، پروژه سخت‌افزاری/نرم‌افزاری یا گپ فنی، تلگرام سریع‌ترین راه ارتباطیه.</p>
+      <div class="contact-actions">
+        <a href="https://t.me/Hadipashaw" target="_blank" rel="noopener" class="btn-primary">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z"/></svg>
+          پیام در تلگرام
+        </a>
+        <button type="button" class="btn-secondary" id="copy-tg-btn" data-copy="@Hadipashaw">
+          کپی آیدی: @Hadipashaw
+        </button>
+        <a href="https://github.com/hadipashaw" target="_blank" rel="noopener" class="btn-secondary">
+          گیت‌هاب
+        </a>
+      </div>
     </div>
   </div>
 </section>
@@ -762,13 +1078,29 @@ footer {
   </div>
 </footer>
 
+<!-- PROJECT QUICK-VIEW MODAL -->
+<div class="project-modal-backdrop" id="project-modal" hidden role="dialog" aria-modal="true" aria-labelledby="modal-title">
+  <div class="project-modal">
+    <div class="project-modal-media" id="modal-media"></div>
+    <div class="project-modal-body">
+      <div class="project-modal-cat" id="modal-cat"></div>
+      <div class="project-modal-top">
+        <h3 id="modal-title"></h3>
+        <button type="button" class="modal-close-btn" id="modal-close-btn" aria-label="بستن">×</button>
+      </div>
+      <p class="project-modal-desc" id="modal-desc"></p>
+      <ul class="project-modal-points" id="modal-points"></ul>
+      <div class="project-actions" id="modal-links"></div>
+    </div>
+  </div>
+</div>
+
 <script>
-/* اسکرول نرم به بخش‌ها */
 function scrollToSection(id) {
   const el = document.getElementById(id);
   if (!el) return;
   const navH = document.querySelector('nav').offsetHeight;
-  window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - navH - 10, behavior: 'smooth' });
+  window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - navH - 8, behavior: 'smooth' });
 }
 
 /* منوی موبایل */
@@ -776,207 +1108,483 @@ const navToggle = document.getElementById('nav-toggle');
 const siteNav = document.getElementById('site-nav');
 navToggle.addEventListener('click', () => {
   const open = siteNav.classList.toggle('open');
-  navToggle.setAttribute('aria-expanded', open);
+  navToggle.setAttribute('aria-expanded', String(open));
 });
-document.querySelectorAll('.nav-links button').forEach(b => b.addEventListener('click', () => {
-  siteNav.classList.remove('open');
-  navToggle.setAttribute('aria-expanded', 'false');
-}));
+document.querySelectorAll('.nav-links button').forEach((b) =>
+  b.addEventListener('click', () => {
+    siteNav.classList.remove('open');
+    navToggle.setAttribute('aria-expanded', 'false');
+  })
+);
 
-/* چشم‌های EMO — دنبال موس/انگشت می‌کنن */
-(function(){
+/* چشم‌های EMO */
+(function () {
   const pupilL = document.getElementById('emo-pupil-l');
   const pupilR = document.getElementById('emo-pupil-r');
   if (!pupilL || !pupilR) return;
-  const MAX = 3; // حداکثر جابجایی مردمک به پیکسل
+  const MAX = 3;
   function look(clientX, clientY) {
-    [pupilL, pupilR].forEach(p => {
-      const eye = p.parentElement;
-      const rect = eye.getBoundingClientRect();
-      const cx = rect.left + rect.width/2;
-      const cy = rect.top + rect.height/2;
-      const dx = clientX - cx, dy = clientY - cy;
+    [pupilL, pupilR].forEach((p) => {
+      const rect = p.parentElement.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const dx = clientX - cx;
+      const dy = clientY - cy;
       const dist = Math.hypot(dx, dy) || 1;
-      const nx = (dx/dist) * Math.min(MAX, dist/14);
-      const ny = (dy/dist) * Math.min(MAX, dist/14);
+      const nx = (dx / dist) * Math.min(MAX, dist / 14);
+      const ny = (dy / dist) * Math.min(MAX, dist / 14);
       p.style.transform = `translate(${nx}px, ${ny}px)`;
     });
   }
-  window.addEventListener('mousemove', e => look(e.clientX, e.clientY), { passive: true });
-  window.addEventListener('touchmove', e => {
+  window.addEventListener('mousemove', (e) => look(e.clientX, e.clientY), { passive: true });
+  window.addEventListener('touchmove', (e) => {
     if (e.touches[0]) look(e.touches[0].clientX, e.touches[0].clientY);
   }, { passive: true });
 
-  // روی موبایل/تاچ موسی وجود نداره، پس چشم‌ها رو با یه حرکت خودکار و چشمک‌زدن زنده نگه می‌داریم
   const isTouch = window.matchMedia('(hover: none)').matches;
-  const reduceMotionEyes = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (isTouch && !reduceMotionEyes) {
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (isTouch && !reduceMotion) {
     function idleLook() {
-      const eye = pupilL.parentElement;
-      const rect = eye.getBoundingClientRect();
+      const rect = pupilL.parentElement.getBoundingClientRect();
       const ang = Math.random() * Math.PI * 2;
       const dist = MAX * Math.random();
-      look(rect.left + rect.width/2 + Math.cos(ang)*dist*30, rect.top + rect.height/2 + Math.sin(ang)*dist*30);
-      setTimeout(idleLook, 1800 + Math.random()*1400);
+      look(rect.left + rect.width / 2 + Math.cos(ang) * dist * 30, rect.top + rect.height / 2 + Math.sin(ang) * dist * 30);
+      setTimeout(idleLook, 1800 + Math.random() * 1400);
     }
     idleLook();
   }
-  if (!reduceMotionEyes) {
+  if (!reduceMotion) {
     function blink() {
-      [pupilL, pupilR].forEach(p => p.parentElement.style.transform = 'scaleY(0.15)');
-      setTimeout(() => { [pupilL, pupilR].forEach(p => p.parentElement.style.transform = 'scaleY(1)'); }, 120);
-      setTimeout(blink, 2600 + Math.random()*3200);
+      [pupilL, pupilR].forEach((p) => (p.parentElement.style.transform = 'scaleY(0.15)'));
+      setTimeout(() => { [pupilL, pupilR].forEach((p) => (p.parentElement.style.transform = 'scaleY(1)')); }, 120);
+      setTimeout(blink, 2600 + Math.random() * 3200);
     }
     setTimeout(blink, 2000);
   }
 })();
 
-/* اسیلوسکوپ زنده — فرکانس و شکل موج با موقعیت/فاصله موس از مرکز عوض می‌شه */
-(function(){
+/* اسیلوسکوپ و مولد سیگنال تعاملی */
+(function () {
   const canvas = document.getElementById('scope-canvas');
   if (!canvas) return;
   const ctx = canvas.getContext('2d');
   const freqEl = document.getElementById('scope-freq');
   const ampEl = document.getElementById('scope-amp');
   const waveEl = document.getElementById('scope-wave');
+  const stateEl = document.getElementById('scope-state');
+  const pauseBtn = document.getElementById('scope-pause-btn');
+  const waveBtns = document.querySelectorAll('[data-wave]');
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  let W, H;
   function resize() {
     const rect = canvas.getBoundingClientRect();
-    const dpr = window.devicePixelRatio || 1;
-    W = canvas.width = rect.width * dpr;
-    H = canvas.height = rect.height * dpr;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.max(1, rect.width * dpr);
+    canvas.height = Math.max(1, rect.height * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
   window.addEventListener('resize', resize);
 
-  let freq = 1.0;      // هرتز
-  let amp = 0.5;        // 0 تا 1
-  let isSquare = false;
+  let freq = 1.2;
+  let amp = 0.55;
+  let waveform = 'sine';
+  let paused = false;
   let t = 0;
 
-  canvas.addEventListener('mousemove', e => {
-    const rect = canvas.getBoundingClientRect();
-    const xRatio = (e.clientX - rect.left) / rect.width;   // 0..1
-    const yRatio = (e.clientY - rect.top) / rect.height;   // 0..1
-    freq = 0.4 + xRatio * 4.5;          // 0.4Hz تا ~5Hz
-    amp = 0.25 + (1 - yRatio) * 0.6;    // بالاتر از ماوس = دامنه بیشتر
-    isSquare = xRatio > 0.75;           // سمت چپ صفحه (RTL) = موج مربعی
+  function setWaveform(nextWave) {
+    waveform = nextWave;
+    const labelMap = { sine: 'Sine', square: 'Square', triangle: 'Triangle' };
+    waveEl.textContent = labelMap[waveform] || 'Sine';
+    waveBtns.forEach((b) => b.classList.toggle('active', b.dataset.wave === waveform));
+  }
+
+  waveBtns.forEach((btn) => {
+    btn.addEventListener('click', () => setWaveform(btn.dataset.wave));
   });
-  canvas.addEventListener('mouseleave', () => { freq = 1.0; amp = 0.5; isSquare = false; });
+
+  pauseBtn?.addEventListener('click', () => {
+    paused = !paused;
+    pauseBtn.textContent = paused ? 'ادامه' : 'توقف';
+    pauseBtn.classList.toggle('active', paused);
+    stateEl.textContent = paused ? 'متوقف' : 'در حال اجرا';
+  });
+
+  function updateFromPointer(clientX, clientY) {
+    const rect = canvas.getBoundingClientRect();
+    const xRatio = Math.min(1, Math.max(0, (clientX - rect.left) / Math.max(rect.width, 1)));
+    const yRatio = Math.min(1, Math.max(0, (clientY - rect.top) / Math.max(rect.height, 1)));
+    freq = 0.4 + xRatio * 4.6;
+    amp = 0.2 + (1 - yRatio) * 0.68;
+  }
+
+  canvas.addEventListener('pointermove', (e) => updateFromPointer(e.clientX, e.clientY));
+  canvas.addEventListener('pointerdown', (e) => updateFromPointer(e.clientX, e.clientY));
+
+  function evalWave(phase) {
+    if (waveform === 'square') return Math.sin(phase) >= 0 ? 1 : -1;
+    if (waveform === 'triangle') return (2 / Math.PI) * Math.asin(Math.sin(phase));
+    return Math.sin(phase);
+  }
 
   function draw() {
     const rect = canvas.getBoundingClientRect();
-    const w = rect.width, h = rect.height;
+    const w = rect.width;
+    const h = rect.height;
     ctx.clearRect(0, 0, w, h);
 
-    ctx.strokeStyle = 'rgba(103,114,127,0.18)';
+    // Graticule grid
+    ctx.strokeStyle = 'rgba(103, 114, 127, 0.14)';
     ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(0, h/2); ctx.lineTo(w, h/2);
-    ctx.stroke();
+    const cols = 8;
+    const rows = 4;
+    for (let c = 1; c < cols; c++) {
+      const gx = (w / cols) * c;
+      ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, h); ctx.stroke();
+    }
+    for (let r = 1; r < rows; r++) {
+      const gy = (h / rows) * r;
+      ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(w, gy); ctx.stroke();
+    }
 
-    ctx.strokeStyle = '#c17f4f';
-    ctx.lineWidth = 2;
+    // Center axis
+    ctx.strokeStyle = 'rgba(74, 124, 150, 0.32)';
+    ctx.beginPath(); ctx.moveTo(0, h / 2); ctx.lineTo(w, h / 2); ctx.stroke();
+
+    // Waveform trace
+    ctx.strokeStyle = '#e0a874';
+    ctx.lineWidth = 2.2;
     ctx.beginPath();
-    const cycles = freq * 2;
+    const cycles = freq * 2.2;
+    let lastY = h / 2;
     for (let x = 0; x <= w; x++) {
       const phase = (x / w) * cycles * Math.PI * 2 + t;
-      let y;
-      if (isSquare) {
-        y = Math.sign(Math.sin(phase)) * amp;
-      } else {
-        y = Math.sin(phase) * amp;
-      }
-      const py = h/2 - y * (h/2 - 10);
-      if (x === 0) ctx.moveTo(x, py); else ctx.lineTo(x, py);
+      const y = evalWave(phase) * amp;
+      const py = h / 2 - y * (h / 2 - 14);
+      if (x === 0) ctx.moveTo(x, py);
+      else ctx.lineTo(x, py);
+      lastY = py;
     }
     ctx.stroke();
 
+    // Beam cursor dot
+    ctx.fillStyle = '#eef2f5';
+    ctx.beginPath();
+    ctx.arc(w - 4, lastY, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+
     freqEl.textContent = freq.toFixed(1) + ' Hz';
     ampEl.textContent = Math.round(amp * 100) + '%';
-    waveEl.textContent = isSquare ? 'Square' : 'Sine';
 
-    if (!reduceMotion) t += 0.05;
+    if (!reduceMotion && !paused) t += 0.055;
     requestAnimationFrame(draw);
   }
   resize();
   draw();
 })();
 
+/* فیلتر زنده پروژه‌ها و پنجره جزئیات پروژه */
+(function () {
+  const filterBtns = document.querySelectorAll('.filter-btn');
+  const cards = document.querySelectorAll('.project-card');
+
+  filterBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const cat = btn.dataset.filter;
+      filterBtns.forEach((b) => b.classList.toggle('active', b === btn));
+      cards.forEach((card) => {
+        const show = cat === 'all' || card.dataset.category === cat;
+        card.classList.toggle('is-hidden', !show);
+      });
+    });
+  });
+
+  const PROJECT_DETAILS = {
+    emochi: {
+      cat: 'رباتیک و سخت‌افزار تعبیه‌شده',
+      title: 'ربات رومیزی تعاملی EMOchi',
+      desc: 'ربات تعاملی رومیزی بر پایه برد آردوینو و نمایشگر OLED I2C با سنسور لمسی و سنسور نور محیطی برای نمایش حالت‌های احساسی و واکنش زنده به حضور کاربر.',
+      points: [
+        'پیاده‌سازی موتور رندر حالت‌های چهره و پلک‌زدن روی نمایشگر OLED با ++C بهینه',
+        'پردازش ورودی سنسورهای لمسی خازنی و فتوسل بدون ایجاد تأخیر در انیمیشن',
+        'طراحی بدنه جمع‌وجور و سیم‌کشی داخلی مرتب برای استفاده رومیزی',
+      ],
+      links: [{ label: 'مشاهده کد روی گیت‌هاب', url: 'https://github.com/hadipashaw/EMOchi' }],
+    },
+    plc: {
+      cat: 'اتوماسیون صنعتی · PLC',
+      title: 'پروژه‌های کنترل و اتوماسیون صنعتی PLC',
+      desc: 'طراحی و برنامه‌نویسی منطق کنترل برای فرآیندهای صنعتی شامل راه‌اندازی ستاره-مثلث، نوار نقاله‌ها، تایمرها و سیستم‌های حفاظتی اینترلاک.',
+      points: [
+        'کدنویسی استاندارد با هر سه زبان Ladder Logic، FBD و STL',
+        'تفکیک دقیق ورودی/خروجی‌های دیجیتال و طراحی مدار فرمان و قدرت ایمن',
+        'عیب‌یابی منطقی سیکل‌های خودکار و شبیه‌سازی پیش از اجرا روی تابلو',
+      ],
+      links: [],
+    },
+    security: {
+      cat: 'امنیت سایبری و مدیریت لینوکس',
+      title: 'ابزارهای امنیت شبکه و لینوکس',
+      desc: 'تحلیل بسته‌های شبکه، پیکربندی فایروال و سرویس‌ها و خودکارسازی بررسی‌های امنیتی در توزیع‌های مبتنی بر لینوکس.',
+      points: [
+        'مانیتورینگ و تحلیل ترافیک شبکه با ابزارهای خط فرمان لینوکس',
+        'اسکریپت‌نویسی Bash و Python برای بررسی پورت‌ها، سرویس‌ها و لاگ‌های سیستم',
+        'سخت‌سازی تنظیمات SSH و کنترل دسترسی سرویس‌های لوکال',
+      ],
+      links: [],
+    },
+    artibaft: {
+      cat: 'طراحی و توسعه وب',
+      title: 'وبسایت فروشگاه دست‌سازه‌های آرتی‌بافت',
+      desc: 'طراحی رابط کاربری مدرن، ریسپانسیو و بهینه برای نمایش محصولات دست‌ساز با تمرکز بر سادگی خرید، تایپوگرافی فارسی و سئو.',
+      points: [
+        'ساختار سبک با زمان بارگذاری سریع و بهینه‌سازی تصاویر وب',
+        'چیدمان واکنش‌گرا متناسب با موبایل و دسکتاپ',
+        'ساختار تگ‌های سئو و متادیتا برای دیده‌شدن در موتورهای جستجو',
+      ],
+      links: [{ label: 'مشاهده وبسایت آرتی‌بافت', url: 'http://artibaft.ai.studio/' }],
+    },
+    uniclass: {
+      cat: 'اپلیکیشن موبایل اندروید',
+      title: 'اپلیکیشن زمان‌بندی کلاس‌ها — Uniclass',
+      desc: 'ابزار کاربردی اندروید برای ثبت برنامه هفتگی دانشجویان و دریافت یادآور خودکار پیش از شروع هر کلاس یا آزمون.',
+      points: [
+        'مدیریت برنامه روزانه و هفتگی با رابط کاربری ساده و سریع',
+        'زمان‌بندی آلارم‌ها و نوتیفیکیشن‌های دقیق مبتنی بر ساعت کلاس',
+        'ذخیره‌سازی پایدار اطلاعات برنامه در حافظه گوشی بدون نیاز به اینترنت',
+      ],
+      links: [{ label: 'مشاهده مخزن گیت‌هاب', url: 'https://github.com/hadipashaw/uniClasses' }],
+    },
+    'telegram-bot': {
+      cat: 'توسعه ربات و معماری ابری',
+      title: 'ربات ارسال پیام ناشناس تلگرام',
+      desc: 'سرویس پیام‌رسانی ناشناس با پایتون و Telegram Bot API که بدون نیاز به سرور دائمی سنتی روی بستر سرورلس اجرا می‌شود.',
+      points: [
+        'مدیریت لینک اختصاصی کاربران و ارجاع امن پیام‌های ناشناس',
+        'پیاده‌سازی پاسخ‌گویی مستقیم به پیام‌های دریافت‌شده در تلگرام',
+        'معماری سبک و کم‌هزینه مناسب استقرار ابری',
+      ],
+      links: [
+        { label: 'باز کردن ربات در تلگرام', url: 'https://t.me/nammeh_resan_bot', primary: true },
+        { label: 'مشاهده کد روی گیت‌هاب', url: 'https://github.com/hadipashaw/anonymous-telegram-bot' },
+      ],
+    },
+    decoded: {
+      cat: 'توسعه بازی با جاوااسکریپت خالص',
+      title: 'بازی پیکسلی Decoded',
+      desc: 'بازی مستقل رندر‌شده روی Canvas 2D با جاوااسکریپت خالص بدون استفاده از هیچ فریم‌ورک یا موتور بازی‌سازی.',
+      points: [
+        'پیاده‌سازی کامل حلقه بازی، برخوردها و گرافیک پیکسلی در چند کیلوبایت کد',
+        'اجرای روان و سبک در مرورگر موبایل و دسکتاپ',
+      ],
+      links: [
+        { label: 'بازی تمام‌صفحه', url: 'https://hadipashaw.github.io/siddubey-decoder/', primary: true },
+        { label: 'مشاهده روی گیت‌هاب', url: 'https://github.com/hadipashaw/siddubey-decoder' },
+      ],
+    },
+  };
+
+  const modal = document.getElementById('project-modal');
+  const modalMedia = document.getElementById('modal-media');
+  const modalCat = document.getElementById('modal-cat');
+  const modalTitle = document.getElementById('modal-title');
+  const modalDesc = document.getElementById('modal-desc');
+  const modalPoints = document.getElementById('modal-points');
+  const modalLinks = document.getElementById('modal-links');
+  const closeBtn = document.getElementById('modal-close-btn');
+
+  function openProjectModal(card) {
+    const id = card.dataset.projectId;
+    const data = PROJECT_DETAILS[id];
+    if (!data || !modal) return;
+
+    const mediaSource = card.querySelector('.project-media');
+    modalMedia.innerHTML = mediaSource ? mediaSource.innerHTML : '';
+    modalCat.textContent = data.cat;
+    modalTitle.textContent = data.title;
+    modalDesc.textContent = data.desc;
+
+    modalPoints.innerHTML = '';
+    data.points.forEach((pt) => {
+      const li = document.createElement('li');
+      li.textContent = pt;
+      modalPoints.appendChild(li);
+    });
+
+    modalLinks.innerHTML = '';
+    data.links.forEach((lnk) => {
+      const a = document.createElement('a');
+      a.href = lnk.url;
+      a.target = '_blank';
+      a.rel = 'noopener';
+      a.className = lnk.primary ? 'game-play-btn' : 'project-link';
+      a.textContent = lnk.label;
+      modalLinks.appendChild(a);
+    });
+
+    modal.hidden = false;
+    document.body.style.overflow = 'hidden';
+    closeBtn?.focus();
+  }
+
+  function closeProjectModal() {
+    if (!modal || modal.hidden) return;
+    modal.hidden = true;
+    document.body.style.overflow = '';
+  }
+
+  cards.forEach((card) => {
+    card.addEventListener('click', (e) => {
+      if (e.target.closest('a') || e.target.closest('iframe')) return;
+      openProjectModal(card);
+    });
+  });
+
+  closeBtn?.addEventListener('click', closeProjectModal);
+  modal?.addEventListener('click', (e) => {
+    if (e.target === modal) closeProjectModal();
+  });
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeProjectModal();
+  });
+})();
+
+/* دکمه کپی آیدی تلگرام در بخش تماس */
+(function () {
+  const copyBtn = document.getElementById('copy-tg-btn');
+  if (!copyBtn) return;
+  const originalText = copyBtn.textContent.trim();
+  let timer = 0;
+
+  copyBtn.addEventListener('click', async () => {
+    const value = copyBtn.dataset.copy || '@Hadipashaw';
+    let copied = false;
+    if (navigator.clipboard?.writeText) {
+      try {
+        await navigator.clipboard.writeText(value);
+        copied = true;
+      } catch {
+        copied = false;
+      }
+    }
+    if (!copied) {
+      const ta = document.createElement('textarea');
+      ta.value = value;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { copied = document.execCommand('copy'); } catch {}
+      document.body.removeChild(ta);
+    }
+    if (copied) {
+      clearTimeout(timer);
+      copyBtn.textContent = 'کپی شد ✓ (@Hadipashaw)';
+      timer = setTimeout(() => { copyBtn.textContent = originalText; }, 2200);
+    }
+  });
+})();
+
 /* ماشین تایپ متن هدر */
-(function(){
-  const phrases = ['Electrical Engineering Student','PLC & Industrial Automation','Arduino Developer','Python Programmer','Robotics Builder'];
+(function () {
+  const phrases = [
+    'Electrical Engineering Student',
+    'PLC & Industrial Automation',
+    'Arduino & Embedded Systems',
+    'Python & Linux Automation',
+    'Robotics Builder',
+  ];
   const el = document.getElementById('typewriter-text');
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (reduceMotion) { el.textContent = phrases[0]; return; }
-  let pi=0, ci=0, del=false, wait=0;
-  function tick(){
+  let pi = 0, ci = 0, del = false, wait = 0;
+  function tick() {
     const p = phrases[pi];
-    if (wait>0){ wait--; setTimeout(tick,80); return; }
-    if (!del){ el.textContent = p.slice(0,ci+1); ci++; if (ci===p.length){ wait=22; del=true; } }
-    else { el.textContent = p.slice(0,ci-1); ci--; if (ci===0){ del=false; pi=(pi+1)%phrases.length; wait=8; } }
-    setTimeout(tick, del?45:90);
+    if (wait > 0) { wait--; setTimeout(tick, 80); return; }
+    if (!del) {
+      el.textContent = p.slice(0, ci + 1);
+      ci++;
+      if (ci === p.length) { wait = 22; del = true; }
+    } else {
+      el.textContent = p.slice(0, ci - 1);
+      ci--;
+      if (ci === 0) { del = false; pi = (pi + 1) % phrases.length; wait = 8; }
+    }
+    setTimeout(tick, del ? 45 : 90);
   }
   tick();
 })();
 
 /* ظاهر شدن بخش‌ها هنگام اسکرول */
-const revealObs = new IntersectionObserver(entries => {
-  entries.forEach(en => { if (en.isIntersecting) en.target.classList.add('visible'); });
-}, { threshold: 0.1 });
-document.querySelectorAll('.reveal').forEach(el => revealObs.observe(el));
+const revealObs = new IntersectionObserver((entries) => {
+  entries.forEach((en) => {
+    if (en.isIntersecting) en.target.classList.add('visible');
+  });
+}, { threshold: 0.08 });
+document.querySelectorAll('.reveal').forEach((el) => revealObs.observe(el));
 
 /* وضعیت فعال منو هنگام اسکرول */
 const allSections = document.querySelectorAll('section[id]');
 const navBtns = document.querySelectorAll('.nav-links button');
 window.addEventListener('scroll', () => {
-  let current = '';
-  allSections.forEach(s => { if (window.scrollY >= s.offsetTop - 90) current = s.id; });
-  navBtns.forEach(b => {
-    const match = b.getAttribute('onclick').match(/'(\w+)'/);
-    b.classList.toggle('active', match && match[1] === current);
+  let current = 'home';
+  allSections.forEach((s) => {
+    if (window.scrollY >= s.offsetTop - 110) current = s.id;
   });
-});
+  navBtns.forEach((b) => {
+    const match = b.getAttribute('onclick').match(/'(\w+)'/);
+    b.classList.toggle('active', Boolean(match && match[1] === current));
+  });
+}, { passive: true });
 
-/* پس‌زمینه مدار — خفیف و بدون تداخل با عملکرد صفحه */
-(function() {
+/* پس‌زمینه مدار چاپی خفیف */
+(function () {
   const canvas = document.getElementById('circuit-canvas');
   const ctx = canvas.getContext('2d');
-  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   let W, H, lines = [];
+  function generate() {
+    lines = [];
+    const step = 68;
+    const cols = Math.ceil(W / step) + 1;
+    const rows = Math.ceil(H / step) + 1;
+    for (let r = 0; r < rows; r++) {
+      let x = 0;
+      while (x < W) {
+        const l = step * (1 + Math.floor(Math.random() * 3));
+        if (Math.random() > 0.42) lines.push({ x1: x, y1: r * step, x2: x + l, y2: r * step });
+        x += l;
+      }
+    }
+    for (let c = 0; c < cols; c++) {
+      let y = 0;
+      while (y < H) {
+        const l = step * (1 + Math.floor(Math.random() * 3));
+        if (Math.random() > 0.52) lines.push({ x1: c * step, y1: y, x2: c * step, y2: y + l });
+        y += l;
+      }
+    }
+  }
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+    ctx.strokeStyle = 'rgba(193, 127, 79, 0.35)';
+    ctx.lineWidth = 0.6;
+    lines.forEach((l) => {
+      ctx.beginPath();
+      ctx.moveTo(l.x1, l.y1);
+      ctx.lineTo(l.x2, l.y2);
+      ctx.stroke();
+    });
+  }
   function resize() {
     W = canvas.width = window.innerWidth;
     H = canvas.height = window.innerHeight;
     generate();
-  }
-  function generate() {
-    lines = [];
-    const step = 64;
-    const cols = Math.ceil(W/step)+1, rows = Math.ceil(H/step)+1;
-    for (let r=0; r<rows; r++) {
-      let x=0;
-      while (x<W) { const l = step*(1+Math.floor(Math.random()*3)); if (Math.random()>0.4) lines.push({x1:x,y1:r*step,x2:x+l,y2:r*step}); x+=l; }
-    }
-    for (let c=0; c<cols; c++) {
-      let y=0;
-      while (y<H) { const l = step*(1+Math.floor(Math.random()*3)); if (Math.random()>0.5) lines.push({x1:c*step,y1:y,x2:c*step,y2:y+l}); y+=l; }
-    }
-  }
-  function draw() {
-    ctx.clearRect(0,0,W,H);
-    ctx.strokeStyle = 'rgba(193,127,79,0.35)';
-    ctx.lineWidth = 0.6;
-    lines.forEach(l => { ctx.beginPath(); ctx.moveTo(l.x1,l.y1); ctx.lineTo(l.x2,l.y2); ctx.stroke(); });
+    draw();
   }
   window.addEventListener('resize', resize);
   resize();
-  draw();
-  if (!reduceMotion) {
-    window.addEventListener('resize', draw);
-  }
 })();
 </script>
+
+<script type="module" src="js/main3d.js"></script>
 </body>
 </html>
