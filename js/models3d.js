@@ -1,5 +1,5 @@
-import * as THREE from 'three';
-import qrcode from 'qrcode-generator';
+import * as THREE from './libs/three.module.js';
+import qrcode from './libs/qrcode.mjs';
 import {
   createRoundedRectShape,
   createRoundedRectWithHoleShape,

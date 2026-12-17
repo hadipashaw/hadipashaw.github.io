@@ -33,7 +33,36 @@ function initCard3DTilt() {
   });
 }
 
+function initAmbientSpotlight() {
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const isTouch = window.matchMedia('(hover: none)').matches;
+  if (reduceMotion || isTouch) return;
+
+  let rafId = 0;
+  let targetX = 50;
+  let targetY = 24;
+
+  const commit = () => {
+    rafId = 0;
+    document.documentElement.style.setProperty('--sx', `${targetX.toFixed(1)}%`);
+    document.documentElement.style.setProperty('--sy', `${targetY.toFixed(1)}%`);
+  };
+
+  window.addEventListener(
+    'pointermove',
+    (e) => {
+      const vw = Math.max(window.innerWidth, 1);
+      const vh = Math.max(window.innerHeight, 1);
+      targetX = (e.clientX / vw) * 100;
+      targetY = (e.clientY / vh) * 100;
+      if (!rafId) rafId = window.requestAnimationFrame(commit);
+    },
+    { passive: true }
+  );
+}
+
 document.addEventListener('DOMContentLoaded', () => {
   initHeroBadge3D();
   initCard3DTilt();
+  initAmbientSpotlight();
 });

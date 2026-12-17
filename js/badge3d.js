@@ -1,4 +1,4 @@
-import * as THREE from 'three';
+import * as THREE from './libs/three.module.js';
 import {
   afterDraw,
   createStudioRenderer,
@@ -19,7 +19,6 @@ function createBadgeLighting(scene, isSoftwareGl) {
   const hemi = new THREE.HemisphereLight(0x88b4cc, 0x0a0e14, 0.45);
   scene.add(hemi);
 
-  // Side/top-angled key light illuminates copper bevels without washing out the front face
   const keyLight = new THREE.DirectionalLight(0xffe6cc, 1.42);
   keyLight.position.set(6.5, 7.2, 3.2);
   if (!isSoftwareGl) {
@@ -31,12 +30,10 @@ function createBadgeLighting(scene, isSoftwareGl) {
   }
   scene.add(keyLight);
 
-  // Cool steel back-rim light defines the dark silhouette against the hero background
   const rimLight = new THREE.DirectionalLight(0x6fb4d8, 1.15);
   rimLight.position.set(-6.5, 4.5, -5.5);
   scene.add(rimLight);
 
-  // Soft diagonal glint light creates a tasteful glass reflection sweep when tilted
   const glintLight = new THREE.DirectionalLight(0xffdcb8, 0.52);
   glintLight.position.set(-4.5, 5.8, 3.8);
   scene.add(glintLight);
@@ -48,42 +45,61 @@ export function initHeroBadge3D() {
   const fallback = document.getElementById('badge-2d-fallback');
   if (!canvas || !stage) return null;
 
-  const isSoftwareGl = detectSoftwareGl();
-  let renderer;
-  try {
-    renderer = createStudioRenderer(canvas, isSoftwareGl, true);
-    renderer.toneMappingExposure = 0.94;
-    renderer.setPixelRatio(isSoftwareGl ? Math.min(Math.max(window.devicePixelRatio || 1, 1.5), 1.5) : Math.min(window.devicePixelRatio || 1, 2));
-  } catch {
+  const showFallback = () => {
     if (fallback) fallback.hidden = false;
     canvas.hidden = true;
+  };
+
+  let renderer;
+  let scene;
+  let camera;
+  let disposeEnv = () => {};
+  let anchor;
+  let badgeGroup;
+  let isSoftwareGl = false;
+
+  try {
+    isSoftwareGl = detectSoftwareGl();
+    renderer = createStudioRenderer(canvas, isSoftwareGl, true);
+    renderer.toneMappingExposure = 0.94;
+    renderer.setPixelRatio(
+      isSoftwareGl
+        ? Math.min(Math.max(window.devicePixelRatio || 1, 1.5), 1.5)
+        : Math.min(window.devicePixelRatio || 1, 2)
+    );
+
+    scene = new THREE.Scene();
+    scene.environmentIntensity = 0.28;
+
+    camera = new THREE.PerspectiveCamera(34, 0.75, 0.1, 40);
+    camera.position.set(0, 0.12, 6.55);
+    camera.lookAt(0, 0.12, 0);
+
+    try {
+      disposeEnv = setupStudioEnvironment(renderer, scene);
+    } catch {
+      // Continue gracefully without PMREM environment if GPU/WebGL1 restricts float targets
+      scene.environment = null;
+    }
+
+    createBadgeLighting(scene, isSoftwareGl);
+
+    const maxAnisotropy = Math.max(1, renderer.capabilities.getMaxAnisotropy());
+    anchor = createHangingNameBadge({
+      isSoftwareGl,
+      maxAnisotropy,
+    });
+    scene.add(anchor);
+    badgeGroup = anchor.userData.badgeGroup;
+
+    if (!isSoftwareGl) {
+      renderer.compile(scene, camera);
+    }
+  } catch {
+    showFallback();
     return null;
   }
 
-  const scene = new THREE.Scene();
-  scene.environmentIntensity = 0.28;
-
-  const camera = new THREE.PerspectiveCamera(34, 0.75, 0.1, 40);
-  camera.position.set(0, 0.12, 6.55);
-  camera.lookAt(0, 0.12, 0);
-
-  const disposeEnv = setupStudioEnvironment(renderer, scene);
-  createBadgeLighting(scene, isSoftwareGl);
-
-  const maxAnisotropy = renderer.capabilities.getMaxAnisotropy();
-  const anchor = createHangingNameBadge({
-    isSoftwareGl,
-    maxAnisotropy,
-  });
-  scene.add(anchor);
-
-  const badgeGroup = anchor.userData.badgeGroup;
-
-  if (!isSoftwareGl) {
-    renderer.compile(scene, camera);
-  }
-
-  // Re-render canvas text cleanly once Vazirmatn webfont finishes loading
   if (document.fonts?.ready) {
     document.fonts.ready.then(() => {
       anchor.userData.redrawText?.();
@@ -110,8 +126,8 @@ export function initHeroBadge3D() {
   loadPortraitCandidate(0);
 
   function resize() {
-    const w = stage.clientWidth || 360;
-    const h = stage.clientHeight || 540;
+    const w = stage.clientWidth || 340;
+    const h = stage.clientHeight || 480;
     const aspect = w / h;
     camera.aspect = aspect;
     camera.position.z = Math.max(6.55, 4.9 / Math.max(aspect, 0.45));
@@ -120,10 +136,9 @@ export function initHeroBadge3D() {
     renderer.setSize(w, h, false);
   }
   resize();
-  const ro = new ResizeObserver(resize);
-  ro.observe(stage);
+  const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(resize) : null;
+  ro?.observe(stage);
 
-  // Interactive drag-to-spin 360 deg + click/tap to flip front/back
   let isDragging = false;
   let dragMoved = 0;
   let lastPointerX = 0;
@@ -146,7 +161,9 @@ export function initHeroBadge3D() {
     lastPointerX = e.clientX;
     lastPointerY = e.clientY;
     yawVelocity = 0;
-    stage.setPointerCapture?.(e.pointerId);
+    if (e.pointerType === 'mouse') {
+      stage.setPointerCapture?.(e.pointerId);
+    }
   });
 
   stage.addEventListener('pointermove', (e) => {
@@ -170,8 +187,9 @@ export function initHeroBadge3D() {
   function endDrag(e) {
     if (!isDragging) return;
     isDragging = false;
-    stage.releasePointerCapture?.(e.pointerId);
-
+    if (e.pointerType === 'mouse') {
+      stage.releasePointerCapture?.(e.pointerId);
+    }
     if (dragMoved < 6) {
       yawTarget += Math.PI;
       swingTarget = 0.045;
@@ -185,7 +203,6 @@ export function initHeroBadge3D() {
     pointerHoverY = 0;
   });
 
-  // Live drag-and-drop photo preview on the badge
   stage.addEventListener('dragover', (e) => {
     e.preventDefault();
   });
@@ -209,14 +226,16 @@ export function initHeroBadge3D() {
   let rafId = 0;
   let cancelAfterDraw = null;
   let contextLost = false;
+  let firstFrameDrawn = false;
 
   canvas.addEventListener('webglcontextlost', (e) => {
     e.preventDefault();
     contextLost = true;
-    if (fallback) fallback.hidden = false;
+    showFallback();
   });
   canvas.addEventListener('webglcontextrestored', () => {
     contextLost = false;
+    canvas.hidden = false;
     if (fallback) fallback.hidden = true;
     scheduleNext();
   });
@@ -232,35 +251,46 @@ export function initHeroBadge3D() {
 
   function tick() {
     if (paused || contextLost) return;
-    const delta = Math.min(clock.getDelta(), 0.1);
-    const elapsed = clock.getElapsedTime();
+    try {
+      const delta = Math.min(clock.getDelta(), 0.1);
+      const elapsed = clock.getElapsedTime();
 
-    if (!isDragging) {
-      if (Math.abs(yawVelocity) > 0.0005) {
-        yawTarget += yawVelocity;
-        yawVelocity *= Math.pow(0.08, delta);
+      if (!isDragging) {
+        if (Math.abs(yawVelocity) > 0.0005) {
+          yawTarget += yawVelocity;
+          yawVelocity *= Math.pow(0.08, delta);
+        }
+        pitchTarget = THREE.MathUtils.damp(pitchTarget, -pointerHoverY * 0.07 + 0.02, 4, delta);
+        swingTarget = THREE.MathUtils.damp(swingTarget, 0, 4, delta);
       }
-      pitchTarget = THREE.MathUtils.damp(pitchTarget, -pointerHoverY * 0.07 + 0.02, 4, delta);
-      swingTarget = THREE.MathUtils.damp(swingTarget, 0, 4, delta);
+
+      const idleYaw = !reduceMotion && !isDragging ? Math.sin(elapsed * 0.72) * 0.14 : 0;
+      const idleSwingZ = !reduceMotion ? Math.sin(elapsed * 1.15) * 0.02 : 0;
+      const idleSwingX = !reduceMotion ? Math.cos(elapsed * 0.85) * 0.012 : 0;
+
+      yawCurrent = THREE.MathUtils.damp(yawCurrent, yawTarget + idleYaw + pointerHoverX * 0.15, 7, delta);
+      pitchCurrent = THREE.MathUtils.damp(pitchCurrent, pitchTarget, 6, delta);
+      swingCurrent = THREE.MathUtils.damp(swingCurrent, swingTarget, 6, delta);
+
+      anchor.rotation.z = swingCurrent + idleSwingZ;
+      anchor.rotation.x = pitchCurrent + idleSwingX;
+      badgeGroup.rotation.y = yawCurrent;
+
+      renderer.render(scene, camera);
+
+      if (!firstFrameDrawn) {
+        firstFrameDrawn = true;
+        canvas.hidden = false;
+        if (fallback) fallback.hidden = true;
+      }
+
+      scheduleNext();
+    } catch {
+      showFallback();
     }
-
-    const idleYaw = !reduceMotion && !isDragging ? Math.sin(elapsed * 0.72) * 0.14 : 0;
-    const idleSwingZ = !reduceMotion ? Math.sin(elapsed * 1.15) * 0.02 : 0;
-    const idleSwingX = !reduceMotion ? Math.cos(elapsed * 0.85) * 0.012 : 0;
-
-    yawCurrent = THREE.MathUtils.damp(yawCurrent, yawTarget + idleYaw + pointerHoverX * 0.15, 7, delta);
-    pitchCurrent = THREE.MathUtils.damp(pitchCurrent, pitchTarget, 6, delta);
-    swingCurrent = THREE.MathUtils.damp(swingCurrent, swingTarget, 6, delta);
-
-    anchor.rotation.z = swingCurrent + idleSwingZ;
-    anchor.rotation.x = pitchCurrent + idleSwingX;
-    badgeGroup.rotation.y = yawCurrent;
-
-    renderer.render(scene, camera);
-    scheduleNext();
   }
 
-  scheduleNext();
+  tick();
 
   return {
     setPaused(nextPaused) {
@@ -278,7 +308,7 @@ export function initHeroBadge3D() {
       paused = true;
       cancelAnimationFrame(rafId);
       cancelAfterDraw?.();
-      ro.disconnect();
+      ro?.disconnect();
       disposeEnv();
       renderer.dispose();
     },

@@ -1,5 +1,5 @@
-import * as THREE from 'three';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import * as THREE from './libs/three.module.js';
+import { RoomEnvironment } from './libs/environments/RoomEnvironment.js';
 
 export function detectSoftwareGl() {
   try {
