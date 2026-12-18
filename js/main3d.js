@@ -6,14 +6,11 @@ function initCard3DTilt() {
   if (reduceMotion || isTouch) return;
 
   const tiltTargets = document.querySelectorAll(
-    '.skill-card, .project-card, .identity-card, .scope-card, .contact-strip, .lang-pill, .tl-item'
+    '.skill-card, .project-card'
   );
 
   tiltTargets.forEach((el) => {
-    const isLarge =
-      el.classList.contains('contact-strip') ||
-      el.classList.contains('scope-card') ||
-      el.classList.contains('game-card');
+    const isLarge = el.classList.contains('game-card');
     const maxDeg = isLarge ? 3.0 : 6.5;
 
     el.addEventListener('pointermove', (e) => {

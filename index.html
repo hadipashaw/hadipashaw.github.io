@@ -99,8 +99,12 @@
   --sheen-edge-top: rgba(255, 255, 255, 0.065);
   --ambient-glow-1: rgba(193, 127, 79, 0.075);
   --ambient-glow-2: rgba(74, 124, 150, 0.055);
-  --cat-body:       #1e2631;
-  --cat-edge:       #7c8ea3;
+  --world-outline:  #1f2834;
+  --world-ice:      rgba(164, 210, 238, 0.36);
+  --world-tent-1:   #f2ece1;
+  --world-tent-2:   #ddd4c3;
+  --world-tent-3:   #b9ae9b;
+  --world-snow-dot: rgba(214, 236, 252, 0.72);
   --modal-backdrop: rgba(6, 9, 13, 0.84);
   --radius:         12px;
   --font:           'Vazirmatn', sans-serif;
@@ -128,8 +132,12 @@ html[data-theme="light"] {
   --sheen-edge-top: rgba(255, 255, 255, 0.85);
   --ambient-glow-1: rgba(168, 95, 46, 0.06);
   --ambient-glow-2: rgba(44, 95, 122, 0.045);
-  --cat-body:       #24292f;
-  --cat-edge:       #14181e;
+  --world-outline:  #34404f;
+  --world-ice:      rgba(44, 95, 122, 0.28);
+  --world-tent-1:   #ffffff;
+  --world-tent-2:   #e5dccb;
+  --world-tent-3:   #c2b59f;
+  --world-snow-dot: rgba(44, 95, 122, 0.42);
   --modal-backdrop: rgba(17, 24, 33, 0.56);
 }
 
@@ -434,20 +442,18 @@ section { padding: 92px 0; }
   .about-grid { grid-template-columns: 1fr; gap: 28px; }
 }
 
-/* 1PX BORDER SHEEN & SUBTLE GLASS DEPTH ON CARDS */
-.skill-card, .project-card, .identity-card, .scope-card, .lang-pill, .tl-item, .contact-strip {
+/* 1PX BORDER SHEEN & SUBTLE GLASS DEPTH ON SKILL/PROJECT CARDS */
+.skill-card, .project-card {
   position: relative;
   transform-style: preserve-3d;
   box-shadow: inset 0 1px 0 var(--sheen-edge-top);
   transition: transform 0.24s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.24s, box-shadow 0.28s;
 }
-.skill-card > *, .project-card > *, .identity-card > *, .scope-card > *, .lang-pill > *, .contact-strip > *, .tl-item > * {
+.skill-card > *, .project-card > * {
   position: relative;
   z-index: 2;
 }
-/* 1px Perimeter Sheen (::before for cards; ::after for .tl-item so ::before timeline dot stays intact) */
-.skill-card::before, .project-card::before, .identity-card::before, .scope-card::before, .lang-pill::before, .contact-strip::before,
-.tl-item::after {
+.skill-card::before, .project-card::before {
   content: '';
   position: absolute;
   inset: -1px;
@@ -471,8 +477,7 @@ section { padding: 92px 0; }
 .project-card::before {
   inset: 0;
 }
-/* Subtle interior glass surface reflection */
-.skill-card::after, .project-card::after, .identity-card::after, .scope-card::after, .lang-pill::after, .contact-strip::after {
+.skill-card::after, .project-card::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -489,26 +494,28 @@ section { padding: 92px 0; }
 }
 .skill-card:hover::before, .skill-card:focus-within::before,
 .project-card:hover::before, .project-card:focus-within::before,
-.identity-card:hover::before, .identity-card:focus-within::before,
-.scope-card:hover::before, .scope-card:focus-within::before,
-.lang-pill:hover::before,
-.contact-strip:hover::before, .contact-strip:focus-within::before,
-.tl-item:hover::after {
-  opacity: 1;
-}
 .skill-card:hover::after,
-.project-card:hover::after,
-.identity-card:hover::after,
-.scope-card:hover::after,
-.lang-pill:hover::after,
-.contact-strip:hover::after {
+.project-card:hover::after {
   opacity: 1;
 }
-.skill-card:hover, .project-card:hover, .identity-card:hover, .scope-card:hover, .lang-pill:hover, .tl-item:hover, .contact-strip:hover {
+.skill-card:hover, .project-card:hover {
   border-color: rgba(193, 127, 79, 0.26);
   box-shadow: inset 0 1px 0 var(--sheen-edge-top), var(--card-shadow);
 }
-.skill-icon, .project-body h3, .id-avatar { transform: translateZ(10px); }
+.skill-icon, .project-body h3 { transform: translateZ(10px); }
+
+/* CALM HOVER FOR SELECTED SECTIONS (NO SHARP POINTER SPOTLIGHT) */
+.identity-card, .scope-card, .lang-pill, .tl-item {
+  position: relative;
+  box-shadow: inset 0 1px 0 var(--sheen-edge-top);
+  transition: border-color 0.25s ease, box-shadow 0.28s ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  .identity-card:hover, .scope-card:hover, .lang-pill:hover, .tl-item:hover {
+    border-color: rgba(193, 127, 79, 0.28);
+    box-shadow: inset 0 1px 0 var(--sheen-edge-top), 0 12px 28px -18px rgba(0, 0, 0, 0.36);
+  }
+}
 
 /* SKILLS */
 .skills-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 20px; }
@@ -689,8 +696,17 @@ section { padding: 92px 0; }
 
 /* CONTACT */
 .contact-strip {
+  position: relative;
   background: var(--surface); border: 1px solid var(--border);
   border-radius: var(--radius); padding: 52px 32px; text-align: center;
+  box-shadow: inset 0 1px 0 var(--sheen-edge-top);
+  transition: border-color 0.25s ease, box-shadow 0.28s ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  .contact-strip:hover {
+    border-color: rgba(193, 127, 79, 0.28);
+    box-shadow: inset 0 1px 0 var(--sheen-edge-top), 0 12px 28px -18px rgba(0, 0, 0, 0.36);
+  }
 }
 .contact-icon {
   width: 52px; height: 52px; border-radius: 50%;
@@ -702,61 +718,98 @@ section { padding: 92px 0; }
 .contact-strip p { color: var(--muted); margin-bottom: 26px; max-width: 48ch; margin-inline: auto; }
 .contact-actions { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; align-items: center; }
 
-/* FOOTER */
+/* FOOTER & LIVE SEASONAL WINTER PIXEL WORLD */
 footer {
-  padding: 32px 5%; display: flex; align-items: center; justify-content: space-between;
+  margin-top: 38px;
+  padding: 36px 5% 32px; display: flex; align-items: center; justify-content: space-between;
   border-top: 1px solid var(--border); flex-wrap: wrap; gap: 16px; position: relative; z-index: 2;
 }
-.footer-cat-track {
-  position: absolute; left: 0; right: 0; bottom: 100%; height: 34px;
+.footer-snow-layer {
+  position: absolute; left: 0; right: 0; bottom: 100%; height: 68px;
+  pointer-events: none; overflow: hidden;
+}
+.footer-snow-layer i {
+  position: absolute; top: -6px; width: 2px; height: 2px;
+  background: var(--world-snow-dot);
+  will-change: transform, opacity;
+  animation: winterFlake var(--dur, 6.8s) linear var(--del, 0s) infinite;
+}
+.footer-mini-world {
+  position: absolute; left: 50%; bottom: 100%;
+  transform: translate(-50%, 22.5%);
+  width: 300px; max-width: 92vw; aspect-ratio: 150 / 40;
   pointer-events: none; overflow: visible;
 }
-.footer-cat-walker {
-  position: absolute; bottom: 0; left: 3%; width: 32px; height: 32px;
+.footer-world-scene {
+  width: 100%; height: 100%; display: block;
+}
+.world-orb-ring { animation: orbBreathe 3.4s ease-in-out infinite; }
+.world-tent-glow { animation: tentFlicker 4.2s ease-in-out infinite; }
+.world-smoke-1 { animation: smokeRise 3.8s steps(6, end) infinite; }
+.world-smoke-2 { animation: smokeRise 3.8s steps(6, end) 1.9s infinite; }
+.footer-explorer {
+  position: absolute; bottom: 22.5%; left: 49.3%;
+  width: 8%; height: 40%;
   pointer-events: auto; cursor: pointer;
-  transition: transform 0.16s ease;
-  animation: catRoam 22s linear infinite;
+  transition: transform 0.18s ease;
+  animation: explorerPatrol 24s linear infinite;
 }
-.footer-cat-walker:hover {
-  transform: translateY(-5px);
+.footer-explorer:hover { transform: translateY(-4px); }
+.footer-explorer-flip {
+  width: 100%; height: 100%; transform-origin: center bottom;
+  animation: explorerTurn 24s steps(1) infinite;
 }
-.footer-cat-flip {
-  width: 32px; height: 32px; transform-origin: center bottom;
-  animation: catTurn 22s steps(1) infinite;
+.footer-explorer-sprite {
+  width: 100%; height: 100%; display: block;
+  animation: explorerBob 0.52s steps(2, end) infinite;
 }
-.footer-cat-sprite {
-  width: 32px; height: 32px; display: block;
-  animation: catBob 0.44s steps(2, end) infinite;
+.footer-explorer-sprite .exp-frame-a { animation: expStepA 0.52s steps(1) infinite; }
+.footer-explorer-sprite .exp-frame-b { animation: expStepB 0.52s steps(1) infinite; }
+@keyframes explorerPatrol {
+  0%   { left: 49.3%; }
+  28%  { left: 72.7%; }
+  30%  { left: 72.7%; }
+  68%  { left: 20.7%; }
+  70%  { left: 20.7%; }
+  98%  { left: 49.3%; }
+  100% { left: 49.3%; }
 }
-.footer-cat-sprite .cat-frame-a {
-  animation: catStepA 0.44s steps(1) infinite;
+@keyframes explorerTurn {
+  0%, 29%  { transform: scaleX(1); }
+  30%, 69% { transform: scaleX(-1); }
+  70%, 100% { transform: scaleX(1); }
 }
-.footer-cat-sprite .cat-frame-b {
-  animation: catStepB 0.44s steps(1) infinite;
-}
-@keyframes catRoam {
-  0%   { left: 3%; }
-  47%  { left: calc(97% - 32px); }
-  50%  { left: calc(97% - 32px); }
-  97%  { left: 3%; }
-  100% { left: 3%; }
-}
-@keyframes catTurn {
-  0%, 48%  { transform: scaleX(1); }
-  50%, 98% { transform: scaleX(-1); }
-  100%     { transform: scaleX(1); }
-}
-@keyframes catBob {
+@keyframes explorerBob {
   0%   { transform: translateY(0); }
   50%  { transform: translateY(-1px); }
 }
-@keyframes catStepA {
+@keyframes expStepA {
   0%, 49%  { opacity: 1; }
   50%, 100% { opacity: 0; }
 }
-@keyframes catStepB {
+@keyframes expStepB {
   0%, 49%  { opacity: 0; }
   50%, 100% { opacity: 1; }
+}
+@keyframes orbBreathe {
+  0%, 100% { opacity: 0.7; }
+  50%      { opacity: 1; }
+}
+@keyframes tentFlicker {
+  0%, 100% { opacity: 0.82; }
+  50%      { opacity: 1; }
+}
+@keyframes smokeRise {
+  0%   { transform: translate(0, 0); opacity: 0; }
+  22%  { opacity: 0.7; }
+  75%  { opacity: 0.45; }
+  100% { transform: translate(-2px, -7px); opacity: 0; }
+}
+@keyframes winterFlake {
+  0%   { transform: translate3d(0, 0, 0); opacity: 0; }
+  14%  { opacity: 0.9; }
+  85%  { opacity: 0.75; }
+  100% { transform: translate3d(-10px, 74px, 0); opacity: 0; }
 }
 .footer-copy { font-size: 0.82rem; color: var(--muted); }
 .footer-copy span { color: var(--text); font-weight: 600; }
@@ -1251,35 +1304,95 @@ footer {
 
 <!-- FOOTER -->
 <footer>
-  <div class="footer-cat-track" aria-hidden="true">
-    <div class="footer-cat-walker" title="گربه پیکسلی گیت‌هاب">
-      <div class="footer-cat-flip">
-        <svg class="footer-cat-sprite" viewBox="0 0 16 16" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg">
-          <!-- Ears & Head Outline -->
-          <path fill="var(--cat-edge)" d="M4 1h1v1H4z M11 1h1v1h-1z M3 2h1v1H3z M5 2h1v1H5z M10 2h1v1h-1z M12 2h1v1h-1z M3 3h1v1H3z M6 3h4v1H6z M12 3h1v1h-1z M2 4h1v4H2z M13 4h1v4h-1z M3 8h1v1H3z M12 8h1v1h-1z M4 9h1v4H4z M11 9h1v4h-1z"/>
-          <!-- Head & Torso Fill -->
-          <path fill="var(--cat-body)" d="M4 2h1v1H4z M11 2h1v1h-1z M4 3h2v1H4z M10 3h2v1h-2z M3 4h10v1H3z M3 5h2v3H3z M12 5h1v3h-1z M4 8h2v1H4z M11 8h1v1h-1z M5 10h6v3H5z"/>
-          <!-- Copper Accent Collar -->
-          <rect x="5" y="9" width="6" height="1" fill="var(--copper-lt)"/>
-          <!-- Signature Octocat Face Patch -->
-          <path fill="#f2c6a7" d="M5 5h7v3H5z M6 8h5v1H6z"/>
-          <!-- Eyes & Nose -->
-          <rect x="7" y="6" width="1" height="2" fill="#151a21"/>
-          <rect x="10" y="6" width="1" height="2" fill="#151a21"/>
-          <rect x="9" y="7" width="1" height="1" fill="#c9805b"/>
-          <!-- Walking Frame A (stride open + tail up) -->
-          <g class="cat-frame-a">
-            <path fill="var(--cat-edge)" d="M1 7h1v1H1z M1 8h1v1H1z M2 9h1v1H2z M3 10h1v1H3z"/>
-            <path fill="var(--cat-body)" d="M2 8h1v1H2z M3 9h1v1H3z"/>
-            <path fill="var(--cat-edge)" d="M4 13h1v1H4z M3 14h1v2H3z M6 13h1v2H6z M5 15h1v1H5z M9 13h1v2H9z M10 15h1v1h-1z M11 13h1v1h-1z M12 14h1v2h-1z"/>
-            <path fill="var(--cat-body)" d="M5 13h1v2H5z M10 13h1v2h-1z"/>
+  <div class="footer-snow-layer" aria-hidden="true">
+    <i style="left:8%;--dur:7.2s;--del:-1.2s;"></i>
+    <i style="left:19%;--dur:6.1s;--del:-3.8s;"></i>
+    <i style="left:31%;--dur:8.4s;--del:-2.1s;"></i>
+    <i style="left:41%;--dur:5.8s;--del:-4.5s;"></i>
+    <i style="left:52%;--dur:7.6s;--del:-0.7s;"></i>
+    <i style="left:61%;--dur:6.5s;--del:-2.9s;"></i>
+    <i style="left:73%;--dur:8.1s;--del:-5.2s;"></i>
+    <i style="left:84%;--dur:6.3s;--del:-1.9s;"></i>
+    <i style="left:93%;--dur:7.4s;--del:-3.3s;"></i>
+  </div>
+  <div class="footer-mini-world" aria-hidden="true">
+    <svg class="footer-world-scene" viewBox="0 0 150 40" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg">
+      <!-- Subtle Icy Horizon Cracks & Snow Patches -->
+      <path fill="var(--world-ice)" d="M6 31h28v1H6z M42 31h40v1H42z M118 31h24v1h-24z M12 29h2v1h-2z M36 30h1v1h-1z M104 30h2v1h-2z"/>
+      <path fill="#d8e9f5" opacity="0.55" d="M13 30h3v1h-3z M28 30h2v1h-2z M45 30h3v1h-3z M74 30h3v1h-3z M122 30h3v1h-3z"/>
+
+      <!-- Left: Snow-Dusted Polar Supply Crate -->
+      <g>
+        <path fill="var(--world-outline)" d="M16 24h11v1H16z M15 25h1v5h-1z M27 25h1v5h-1z M16 30h11v1H16z"/>
+        <rect x="16" y="25" width="7" height="5" fill="#9fb0c2"/>
+        <rect x="23" y="25" width="4" height="5" fill="#d8b994"/>
+        <path fill="#7c8ea0" d="M16 27h7v1H16z M19 25h1v5h-1z"/>
+        <rect x="24" y="26" width="2" height="3" fill="#b48a5a"/>
+        <!-- Light Snow Frost on Crate Top -->
+        <path fill="#eef6fc" d="M17 24h5v1h-5z M24 24h2v1h-2z"/>
+        <rect x="16" y="32" width="11" height="2" fill="var(--world-ice)" opacity="0.4"/>
+      </g>
+
+      <!-- Center: Cozy Isometric Polar Igloo Tent + Warm Hearth & Vent Smoke -->
+      <g>
+        <rect class="world-smoke-1" x="59" y="9" width="2" height="1" fill="#cfe2f2"/>
+        <rect class="world-smoke-2" x="60" y="8" width="1" height="1" fill="#cfe2f2"/>
+        <path fill="var(--world-outline)" d="M56 12h8v1h-8z M52 13h4v1h-4z M64 13h4v1h-4z M48 15h4v1h-4z M68 15h4v1h-4z M46 17h2v11h-2z M72 17h2v11h-2z M47 28h26v1H47z"/>
+        <path fill="var(--world-tent-1)" d="M56 13h8v1h-8z M52 14h12v1H52z M49 16h13v2H49z M48 18h12v10H48z"/>
+        <path fill="var(--world-tent-2)" d="M60 14h8v2h-8z M60 16h8v2h-8z M58 18h8v10h-8z"/>
+        <path fill="var(--world-tent-3)" d="M68 16h4v2h-4z M66 18h6v10h-6z"/>
+        <rect x="58" y="12" width="4" height="1" fill="#d9e7f5"/>
+        <path fill="#9d9589" d="M57 14h1v4h-1z M63 14h1v4h-1z M59 18h1v10h-1z M65 18h1v10h-1z"/>
+        <rect x="51" y="23" width="3" height="2" fill="#324152"/>
+        <path fill="#1d2733" d="M67 22h3v6h-3z M66 23h1v5h-1z M70 23h1v5h-1z"/>
+        <rect class="world-tent-glow" x="68" y="24" width="1" height="2" fill="#e9a962"/>
+        <path fill="#7c92a8" d="M47 29h26v1H47z"/>
+        <rect x="49" y="28" width="14" height="1" fill="#dce8f2"/>
+        <rect x="48" y="30" width="24" height="1" fill="var(--world-outline)" opacity="0.6"/>
+        <path fill="var(--world-ice)" opacity="0.38" d="M49 32h22v2H49z M53 34h14v2H53z"/>
+      </g>
+
+      <!-- Right: Tiny Glowing Frost Crystal Orb -->
+      <g>
+        <g class="world-orb-ring">
+          <path fill="#67b4de" d="M127 19h4v1h-4z M125 20h2v1h-2z M131 20h2v1h-2z M124 21h1v6h-1z M133 21h1v6h-1z M125 27h2v1h-2z M131 27h2v1h-2z M127 28h4v1h-4z"/>
+          <path fill="#bfe6fb" d="M127 20h4v1h-4z M125 21h1v6h-1z M132 21h1v6h-1z M127 27h4v1h-4z"/>
+        </g>
+        <rect x="126" y="21" width="6" height="6" fill="#0d2238"/>
+        <rect x="127" y="22" width="4" height="4" fill="#06101c"/>
+        <rect x="127" y="22" width="1" height="1" fill="#d8f2ff"/>
+        <rect x="126" y="30" width="6" height="1" fill="#5da8d4" opacity="0.55"/>
+        <rect x="126" y="32" width="6" height="2" fill="var(--world-ice)" opacity="0.45"/>
+      </g>
+    </svg>
+
+    <!-- Cute Patrolling Winter Pixel Explorer -->
+    <div class="footer-explorer" title="دنیای پیکسلی زمستانی">
+      <div class="footer-explorer-flip">
+        <svg class="footer-explorer-sprite" viewBox="0 0 12 16" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg">
+          <rect x="5" y="0" width="2" height="1" fill="#f7f3eb"/>
+          <rect x="4" y="1" width="4" height="1" fill="#d96c34"/>
+          <path fill="var(--world-outline)" d="M3 2h1v1H3z M8 2h1v1H8z"/>
+          <rect x="4" y="2" width="4" height="1" fill="#e68a4c"/>
+          <rect x="3" y="3" width="2" height="2" fill="#44332a"/>
+          <rect x="5" y="3" width="3" height="2" fill="#eec29f"/>
+          <rect x="7" y="3" width="1" height="1" fill="#18202c"/>
+          <rect x="4" y="5" width="4" height="1" fill="#e9dfd0"/>
+          <rect x="2" y="5" width="2" height="5" fill="#b49570"/>
+          <rect x="2" y="6" width="1" height="3" fill="#826749"/>
+          <rect x="4" y="6" width="4" height="5" fill="#dfd2bc"/>
+          <rect x="6" y="6" width="2" height="4" fill="#efe6d6"/>
+          <rect x="8" y="8" width="1" height="1" fill="#caa97e"/>
+          <rect x="9" y="8" width="2" height="2" fill="#f3be63"/>
+          <g class="exp-frame-a">
+            <rect x="4" y="11" width="2" height="3" fill="#475569"/>
+            <rect x="7" y="11" width="2" height="3" fill="#334155"/>
+            <rect x="3" y="14" width="2" height="2" fill="#141a24"/>
+            <rect x="7" y="14" width="2" height="2" fill="#141a24"/>
           </g>
-          <!-- Walking Frame B (stride passing + tail wave) -->
-          <g class="cat-frame-b">
-            <path fill="var(--cat-edge)" d="M0 8h1v1H0z M1 9h1v1H1z M2 10h2v1H2z"/>
-            <path fill="var(--cat-body)" d="M1 8h1v1H1z M2 9h1v1H2z"/>
-            <path fill="var(--cat-edge)" d="M5 13h1v3H5z M7 13h1v3H7z M9 13h1v3H9z M10 13h1v1h-1z M11 14h1v2h-1z"/>
-            <path fill="var(--cat-body)" d="M6 13h1v2H6z M8 13h1v2H8z M10 14h1v1h-1z"/>
+          <g class="exp-frame-b">
+            <rect x="5" y="11" width="3" height="3" fill="#3d4b5e"/>
+            <rect x="5" y="14" width="3" height="2" fill="#141a24"/>
           </g>
         </svg>
       </div>
