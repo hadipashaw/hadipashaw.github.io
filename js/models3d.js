@@ -137,59 +137,112 @@ export function createHangingNameBadge({ portraitImg = null, isSoftwareGl = fals
   }
   frontTex.magFilter = THREE.LinearFilter;
 
-  let currentImg = portraitImg;
+  // Cache static background + PCB traces + QR once so portrait/font updates stay instant
+  const frontStaticCanvas = document.createElement('canvas');
+  frontStaticCanvas.width = 1280;
+  frontStaticCanvas.height = 1850;
+  const fsCtx = frontStaticCanvas.getContext('2d');
 
-  function redrawFront(img = currentImg) {
-    currentImg = img;
-    const W = frontCanvas.width;
-    const H = frontCanvas.height;
+  (function paintFrontStatic() {
+    const W = frontStaticCanvas.width;
+    const H = frontStaticCanvas.height;
 
-    const bg = fCtx.createLinearGradient(0, 0, W, H);
+    const bg = fsCtx.createLinearGradient(0, 0, W, H);
     bg.addColorStop(0, '#0a0f15');
     bg.addColorStop(0.5, '#101720');
     bg.addColorStop(1, '#080c11');
-    fCtx.fillStyle = bg;
-    fCtx.fillRect(0, 0, W, H);
+    fsCtx.fillStyle = bg;
+    fsCtx.fillRect(0, 0, W, H);
 
     // Precision copper PCB trace artwork
-    fCtx.strokeStyle = 'rgba(193, 127, 79, 0.24)';
-    fCtx.lineWidth = 4;
+    fsCtx.strokeStyle = 'rgba(193, 127, 79, 0.24)';
+    fsCtx.lineWidth = 4;
     const traces = [
       [80, 150, 260, 150, 310, 200, 1200, 200],
       [90, 1300, 340, 1300, 390, 1250, 1190, 1250],
       [1150, 310, 1150, 780, 1080, 850, 1080, 1180],
     ];
     for (const t of traces) {
-      fCtx.beginPath();
-      fCtx.moveTo(t[0], t[1]);
-      for (let i = 2; i < t.length; i += 2) fCtx.lineTo(t[i], t[i + 1]);
-      fCtx.stroke();
+      fsCtx.beginPath();
+      fsCtx.moveTo(t[0], t[1]);
+      for (let i = 2; i < t.length; i += 2) fsCtx.lineTo(t[i], t[i + 1]);
+      fsCtx.stroke();
 
       for (const [vx, vy] of [[t[0], t[1]], [t[t.length - 2], t[t.length - 1]]]) {
-        fCtx.beginPath();
-        fCtx.arc(vx, vy, 8, 0, Math.PI * 2);
-        fCtx.fillStyle = '#c17f4f';
-        fCtx.fill();
-        fCtx.beginPath();
-        fCtx.arc(vx, vy, 3.5, 0, Math.PI * 2);
-        fCtx.fillStyle = '#0a0f15';
-        fCtx.fill();
+        fsCtx.beginPath();
+        fsCtx.arc(vx, vy, 8, 0, Math.PI * 2);
+        fsCtx.fillStyle = '#c17f4f';
+        fsCtx.fill();
+        fsCtx.beginPath();
+        fsCtx.arc(vx, vy, 3.5, 0, Math.PI * 2);
+        fsCtx.fillStyle = '#0a0f15';
+        fsCtx.fill();
       }
     }
 
     // Header bar
-    fCtx.fillStyle = '#c17f4f';
-    fCtx.fillRect(84, 82, W - 168, 6);
+    fsCtx.fillStyle = '#c17f4f';
+    fsCtx.fillRect(84, 82, W - 168, 6);
 
-    fCtx.fillStyle = '#e0a874';
-    fCtx.font = '700 38px monospace';
-    fCtx.textAlign = 'left';
-    fCtx.fillText('HADI PASHAEI', 90, 142);
+    fsCtx.fillStyle = '#e0a874';
+    fsCtx.font = '700 38px monospace';
+    fsCtx.textAlign = 'left';
+    fsCtx.fillText('HADI PASHAEI', 90, 142);
 
-    fCtx.fillStyle = '#6fb4d8';
-    fCtx.textAlign = 'right';
-    fCtx.font = '700 36px monospace';
-    fCtx.fillText('EE · PLC', W - 90, 142);
+    fsCtx.fillStyle = '#6fb4d8';
+    fsCtx.textAlign = 'right';
+    fsCtx.font = '700 36px monospace';
+    fsCtx.fillText('EE · PLC', W - 90, 142);
+
+    const divGrad = fsCtx.createLinearGradient(140, 0, W - 140, 0);
+    divGrad.addColorStop(0, 'rgba(193,127,79,0)');
+    divGrad.addColorStop(0.5, 'rgba(224,168,116,0.9)');
+    divGrad.addColorStop(1, 'rgba(193,127,79,0)');
+    fsCtx.fillStyle = divGrad;
+    fsCtx.fillRect(140, 1140, W - 280, 4);
+
+    // Left Spec Column (large legible text)
+    const colX = 92;
+    fsCtx.textAlign = 'left';
+
+    fsCtx.fillStyle = '#7b8794';
+    fsCtx.font = '700 30px monospace';
+    fsCtx.fillText('STACK', colX, 1255);
+    fsCtx.fillStyle = '#eef2f5';
+    fsCtx.font = '700 42px monospace';
+    fsCtx.fillText('PLC · Arduino', colX, 1315);
+    fsCtx.fillStyle = '#e0a874';
+    fsCtx.font = '700 42px monospace';
+    fsCtx.fillText('Python · Linux', colX, 1378);
+
+    fsCtx.fillStyle = '#7b8794';
+    fsCtx.font = '700 30px monospace';
+    fsCtx.fillText('WEBSITE', colX, 1495);
+    fsCtx.fillStyle = '#6fb4d8';
+    fsCtx.font = '700 40px monospace';
+    fsCtx.fillText('hadipasha.github.io', colX, 1555);
+
+    // Large Scannable QR Code for https://hadipasha.github.io (generated once)
+    drawScannableQr(fsCtx, 'https://hadipasha.github.io', 760, 1210, 420);
+
+    fsCtx.textAlign = 'center';
+    fsCtx.fillStyle = '#c7d0d9';
+    fsCtx.font = '700 28px monospace';
+    fsCtx.fillText('SCAN QR', 970, 1682);
+
+    // Bottom status bar
+    fsCtx.fillStyle = '#c17f4f';
+    fsCtx.fillRect(84, 1754, W - 168, 6);
+  })();
+
+  let currentImg = portraitImg;
+
+  function redrawFront(img = currentImg) {
+    currentImg = img;
+    const W = frontCanvas.width;
+
+    // Blit cached static layer (gradient, PCB traces, specs, QR)
+    fCtx.drawImage(frontStaticCanvas, 0, 0);
 
     // Crisp portrait window
     const pSize = 660;
@@ -224,7 +277,7 @@ export function createHangingNameBadge({ portraitImg = null, isSoftwareGl = fals
     fCtx.lineWidth = 8;
     fCtx.stroke();
 
-    // Bold readable name & role
+    // Bold readable name & role (redrawn when Vazirmatn font finishes loading)
     fCtx.textAlign = 'center';
     fCtx.fillStyle = '#eef2f5';
     fCtx.font = '800 116px Vazirmatn, sans-serif';
@@ -233,46 +286,6 @@ export function createHangingNameBadge({ portraitImg = null, isSoftwareGl = fals
     fCtx.fillStyle = '#e0a874';
     fCtx.font = '600 46px Vazirmatn, sans-serif';
     fCtx.fillText('مهندس برق · PLC و رباتیک', W / 2, 1085);
-
-    const divGrad = fCtx.createLinearGradient(140, 0, W - 140, 0);
-    divGrad.addColorStop(0, 'rgba(193,127,79,0)');
-    divGrad.addColorStop(0.5, 'rgba(224,168,116,0.9)');
-    divGrad.addColorStop(1, 'rgba(193,127,79,0)');
-    fCtx.fillStyle = divGrad;
-    fCtx.fillRect(140, 1140, W - 280, 4);
-
-    // Left Spec Column (large legible text)
-    const colX = 92;
-    fCtx.textAlign = 'left';
-
-    fCtx.fillStyle = '#7b8794';
-    fCtx.font = '700 30px monospace';
-    fCtx.fillText('STACK', colX, 1255);
-    fCtx.fillStyle = '#eef2f5';
-    fCtx.font = '700 42px monospace';
-    fCtx.fillText('PLC · Arduino', colX, 1315);
-    fCtx.fillStyle = '#e0a874';
-    fCtx.font = '700 42px monospace';
-    fCtx.fillText('Python · Linux', colX, 1378);
-
-    fCtx.fillStyle = '#7b8794';
-    fCtx.font = '700 30px monospace';
-    fCtx.fillText('WEBSITE', colX, 1495);
-    fCtx.fillStyle = '#6fb4d8';
-    fCtx.font = '700 40px monospace';
-    fCtx.fillText('hadipasha.github.io', colX, 1555);
-
-    // Large Scannable QR Code for https://hadipasha.github.io
-    drawScannableQr(fCtx, 'https://hadipasha.github.io', 760, 1210, 420);
-
-    fCtx.textAlign = 'center';
-    fCtx.fillStyle = '#c7d0d9';
-    fCtx.font = '700 28px monospace';
-    fCtx.fillText('SCAN QR', 970, 1682);
-
-    // Bottom status bar
-    fCtx.fillStyle = '#c17f4f';
-    fCtx.fillRect(84, 1754, W - 168, 6);
 
     frontTex.needsUpdate = true;
   }
@@ -294,62 +307,13 @@ export function createHangingNameBadge({ portraitImg = null, isSoftwareGl = fals
   frontMesh.position.set(0, cardCenterY, cardD * 0.5 + 0.032);
   badgeGroup.add(frontMesh);
 
-  // 4. Back Spec Plate (1280x1850 sharp)
+  // 4. Back Spec Plate (1280x1850 sharp, painted lazily after frame 1 or immediately on flip)
   const backCanvas = document.createElement('canvas');
   backCanvas.width = 1280;
   backCanvas.height = 1850;
   const bCtx = backCanvas.getContext('2d');
   bCtx.fillStyle = '#0a0f15';
   bCtx.fillRect(0, 0, 1280, 1850);
-
-  bCtx.fillStyle = '#151e28';
-  bCtx.fillRect(0, 130, 1280, 150);
-  bCtx.fillStyle = '#c17f4f';
-  bCtx.fillRect(0, 280, 1280, 6);
-
-  bCtx.fillStyle = '#e0a874';
-  bCtx.font = '700 42px monospace';
-  bCtx.textAlign = 'center';
-  bCtx.fillText('HADI PASHAEI // ENGINEERING PASS', 640, 420);
-
-  bCtx.strokeStyle = 'rgba(74, 124, 150, 0.45)';
-  bCtx.lineWidth = 4;
-  drawRoundRectPath(bCtx, 104, 500, 1072, 680, 28);
-  bCtx.stroke();
-
-  const specs = [
-    ['NAME', 'هادی پاشایی / Hadi Pashaei'],
-    ['FIELD', 'Electrical Engineering'],
-    ['PLC', 'Ladder Logic · FBD · STL'],
-    ['EMBEDDED', 'Arduino (C++) · OLED'],
-    ['SOFTWARE', 'Python · Linux · NetSec'],
-    ['TELEGRAM', '@Hadipashaw'],
-    ['WEBSITE', 'hadipasha.github.io'],
-  ];
-  let sy = 605;
-  for (const [k, v] of specs) {
-    bCtx.textAlign = 'left';
-    bCtx.fillStyle = '#7b8794';
-    bCtx.font = '700 30px monospace';
-    bCtx.fillText(k, 152, sy);
-    bCtx.textAlign = 'right';
-    bCtx.fillStyle = '#eef2f5';
-    bCtx.font = '600 34px Vazirmatn, sans-serif';
-    bCtx.fillText(v, 1128, sy);
-    sy += 82;
-  }
-
-  bCtx.fillStyle = '#e0a874';
-  let bx = 225;
-  for (let i = 0; i < 64; i++) {
-    const bw = i % 5 === 0 ? 12 : i % 3 === 0 ? 8 : 4;
-    if (i % 2 === 0) bCtx.fillRect(bx, 1330, bw, 170);
-    bx += bw + 7;
-  }
-  bCtx.textAlign = 'center';
-  bCtx.fillStyle = '#8fa4b8';
-  bCtx.font = '700 34px monospace';
-  bCtx.fillText('hadipasha.github.io', 640, 1580);
 
   const backTex = new THREE.CanvasTexture(backCanvas);
   backTex.colorSpace = THREE.SRGBColorSpace;
@@ -362,6 +326,64 @@ export function createHangingNameBadge({ portraitImg = null, isSoftwareGl = fals
     backTex.generateMipmaps = false;
   }
   backTex.magFilter = THREE.LinearFilter;
+
+  let backPainted = false;
+  function ensureBackPainted() {
+    if (backPainted) return;
+    backPainted = true;
+    bCtx.fillStyle = '#0a0f15';
+    bCtx.fillRect(0, 0, 1280, 1850);
+
+    bCtx.fillStyle = '#151e28';
+    bCtx.fillRect(0, 130, 1280, 150);
+    bCtx.fillStyle = '#c17f4f';
+    bCtx.fillRect(0, 280, 1280, 6);
+
+    bCtx.fillStyle = '#e0a874';
+    bCtx.font = '700 42px monospace';
+    bCtx.textAlign = 'center';
+    bCtx.fillText('HADI PASHAEI // ENGINEERING PASS', 640, 420);
+
+    bCtx.strokeStyle = 'rgba(74, 124, 150, 0.45)';
+    bCtx.lineWidth = 4;
+    drawRoundRectPath(bCtx, 104, 500, 1072, 680, 28);
+    bCtx.stroke();
+
+    const specs = [
+      ['NAME', 'هادی پاشایی / Hadi Pashaei'],
+      ['FIELD', 'Electrical Engineering'],
+      ['PLC', 'Ladder Logic · FBD · STL'],
+      ['EMBEDDED', 'Arduino (C++) · OLED'],
+      ['SOFTWARE', 'Python · Linux · NetSec'],
+      ['TELEGRAM', '@Hadipashaw'],
+      ['WEBSITE', 'hadipasha.github.io'],
+    ];
+    let sy = 605;
+    for (const [k, v] of specs) {
+      bCtx.textAlign = 'left';
+      bCtx.fillStyle = '#7b8794';
+      bCtx.font = '700 30px monospace';
+      bCtx.fillText(k, 152, sy);
+      bCtx.textAlign = 'right';
+      bCtx.fillStyle = '#eef2f5';
+      bCtx.font = '600 34px Vazirmatn, sans-serif';
+      bCtx.fillText(v, 1128, sy);
+      sy += 82;
+    }
+
+    bCtx.fillStyle = '#e0a874';
+    let bx = 225;
+    for (let i = 0; i < 64; i++) {
+      const bw = i % 5 === 0 ? 12 : i % 3 === 0 ? 8 : 4;
+      if (i % 2 === 0) bCtx.fillRect(bx, 1330, bw, 170);
+      bx += bw + 7;
+    }
+    bCtx.textAlign = 'center';
+    bCtx.fillStyle = '#8fa4b8';
+    bCtx.font = '700 34px monospace';
+    bCtx.fillText('hadipasha.github.io', 640, 1580);
+    backTex.needsUpdate = true;
+  }
 
   const backMesh = new THREE.Mesh(
     new THREE.PlaneGeometry(cardW - 0.14, cardH - 0.14),
@@ -451,6 +473,7 @@ export function createHangingNameBadge({ portraitImg = null, isSoftwareGl = fals
   anchor.userData.badgeGroup = badgeGroup;
   anchor.userData.updatePortrait = (img) => redrawFront(img);
   anchor.userData.redrawText = () => redrawFront(currentImg);
+  anchor.userData.ensureBackPainted = ensureBackPainted;
 
   return anchor;
 }

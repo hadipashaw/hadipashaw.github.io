@@ -69,6 +69,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <noscript><link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800&display=swap" rel="stylesheet"></noscript>
+<link rel="preload" as="image" href="assets/images/profile.jpg" crossorigin="anonymous" fetchpriority="high">
+<link rel="modulepreload" href="js/badge.bundle.js">
 <script>
 (function () {
   try {
@@ -955,7 +957,7 @@ footer {
           <div class="badge-2d-lanyard"></div>
           <div class="badge-2d-card">
             <!-- برای جایگزینی با عکس خودتان در گیت‌هاب، فایل assets/images/profile.jpg را آپلود کنید -->
-            <img id="badge-fallback-img" src="assets/images/profile.jpg" alt="هادی پاشایی">
+            <img id="badge-fallback-img" src="assets/images/profile.jpg" alt="هادی پاشایی" crossorigin="anonymous" fetchpriority="high" decoding="async">
             <div style="color:var(--white);font-weight:800;font-size:1.1rem;">هادی پاشایی</div>
             <div style="color:var(--copper-lt);font-size:0.8rem;margin-top:4px;">مهندس برق · PLC و رباتیک</div>
             <div style="color:var(--muted);font-size:0.72rem;margin-top:10px;font-family:monospace;">hadipasha.github.io</div>
@@ -978,7 +980,7 @@ footer {
       <div class="reveal">
         <div class="identity-card">
           <div class="id-avatar">
-            <img id="about-profile-img" src="assets/images/profile.jpg" alt="هادی پاشایی — مهندس برق">
+            <img id="about-profile-img" src="assets/images/profile.jpg" alt="هادی پاشایی — مهندس برق" crossorigin="anonymous" decoding="async">
           </div>
           <div class="id-name">هادی پاشایی</div>
           <div class="id-role">Electrical Engineer &amp; Builder</div>
@@ -2014,6 +2016,6 @@ window.addEventListener('scroll', () => {
 })();
 </script>
 
-<script type="module" src="js/main3d.js"></script>
+<script type="module" src="js/badge.bundle.js"></script>
 </body>
 </html>

@@ -58,8 +58,14 @@ function initAmbientSpotlight() {
   );
 }
 
-document.addEventListener('DOMContentLoaded', () => {
+function boot() {
   initHeroBadge3D();
   initCard3DTilt();
   initAmbientSpotlight();
-});
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', boot, { once: true });
+} else {
+  boot();
+}

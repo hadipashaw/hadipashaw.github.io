@@ -1,8 +1,7 @@
 import * as THREE from './libs/three.module.js';
 import {
   afterDraw,
-  createStudioRenderer,
-  detectSoftwareGl,
+  createStudioRendererWithDetection,
   setupStudioEnvironment,
 } from './three-helpers.js';
 import { createHangingNameBadge } from './models3d.js';
@@ -59,8 +58,9 @@ export function initHeroBadge3D() {
   let isSoftwareGl = false;
 
   try {
-    isSoftwareGl = detectSoftwareGl();
-    renderer = createStudioRenderer(canvas, isSoftwareGl, true);
+    const created = createStudioRendererWithDetection(canvas, true);
+    renderer = created.renderer;
+    isSoftwareGl = created.isSoftwareGl;
     renderer.toneMappingExposure = 0.94;
     renderer.setPixelRatio(
       isSoftwareGl
@@ -85,16 +85,19 @@ export function initHeroBadge3D() {
     createBadgeLighting(scene, isSoftwareGl);
 
     const maxAnisotropy = Math.max(1, renderer.capabilities.getMaxAnisotropy());
+    const preloadedPortrait = document.getElementById('badge-fallback-img');
+    const readyPortrait =
+      preloadedPortrait && preloadedPortrait.complete && preloadedPortrait.naturalWidth > 0
+        ? preloadedPortrait
+        : null;
+
     anchor = createHangingNameBadge({
+      portraitImg: readyPortrait,
       isSoftwareGl,
       maxAnisotropy,
     });
     scene.add(anchor);
     badgeGroup = anchor.userData.badgeGroup;
-
-    if (!isSoftwareGl) {
-      renderer.compile(scene, camera);
-    }
   } catch {
     showFallback();
     return null;
@@ -106,24 +109,46 @@ export function initHeroBadge3D() {
     });
   }
 
+  const syncPortraitEls = (src) => {
+    const fbImg = document.getElementById('badge-fallback-img');
+    if (fbImg && fbImg.getAttribute('src') !== src) fbImg.src = src;
+    const aboutImg = document.getElementById('about-profile-img');
+    if (aboutImg && aboutImg.getAttribute('src') !== src) aboutImg.src = src;
+  };
+
   const loadPortraitCandidate = (idx = 0) => {
     if (idx >= PORTRAIT_CANDIDATES.length) return;
     const src = PORTRAIT_CANDIDATES[idx];
     const img = new Image();
     img.crossOrigin = 'anonymous';
+    img.decoding = 'async';
     img.onload = () => {
       anchor.userData.updatePortrait(img);
-      const fbImg = document.getElementById('badge-fallback-img');
-      if (fbImg) fbImg.src = src;
-      const aboutImg = document.getElementById('about-profile-img');
-      if (aboutImg) aboutImg.src = src;
+      syncPortraitEls(src);
     };
     img.onerror = () => {
       loadPortraitCandidate(idx + 1);
     };
     img.src = src;
   };
-  loadPortraitCandidate(0);
+
+  const fbImgEl = document.getElementById('badge-fallback-img');
+  if (fbImgEl && fbImgEl.complete && fbImgEl.naturalWidth > 0) {
+    // Already decoded and passed directly into createHangingNameBadge
+  } else if (fbImgEl) {
+    fbImgEl.addEventListener(
+      'load',
+      () => {
+        if (fbImgEl.naturalWidth > 0) {
+          anchor.userData.updatePortrait(fbImgEl);
+        }
+      },
+      { once: true }
+    );
+    fbImgEl.addEventListener('error', () => loadPortraitCandidate(1), { once: true });
+  } else {
+    loadPortraitCandidate(0);
+  }
 
   function resize() {
     const w = stage.clientWidth || 340;
@@ -156,6 +181,7 @@ export function initHeroBadge3D() {
 
   stage.addEventListener('pointerdown', (e) => {
     if (e.button !== 0 && e.pointerType === 'mouse') return;
+    anchor.userData.ensureBackPainted?.();
     isDragging = true;
     dragMoved = 0;
     lastPointerX = e.clientX;
@@ -282,6 +308,12 @@ export function initHeroBadge3D() {
         firstFrameDrawn = true;
         canvas.hidden = false;
         if (fallback) fallback.hidden = true;
+        const scheduleBack = () => anchor.userData.ensureBackPainted?.();
+        if (typeof window.requestIdleCallback === 'function') {
+          window.requestIdleCallback(scheduleBack, { timeout: 600 });
+        } else {
+          window.setTimeout(scheduleBack, 120);
+        }
       }
 
       scheduleNext();
